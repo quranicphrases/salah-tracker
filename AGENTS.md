@@ -1,0 +1,57 @@
+# AGENTS.md
+
+## Purpose
+
+salah-tracker is a mobile-first, static web app: an attendance register for the five daily prayers (farz, witr, sunnat, nafl). Data lives in the browser (IndexedDB) and can be backed up to the user's own Google Drive straight from the page. There is no server of ours.
+
+This document explains how AI coding agents should work in this repository.
+
+## Critical: design.md is the source of truth
+
+[`design.md`](design.md) describes the product rules, data model, screens, sync algorithm, architecture and repo map. Read it before changing code.
+
+- Write and change code **as the design says**.
+- If code changes behavior, data format, structure, files or a decision, **update `design.md` in the same change**: the relevant section, the repo map (section 8) for new or moved files, and the decision log (section 9) when a decision is added or reversed.
+- If the design is wrong or incomplete for what you need, change the design first, then the code. Do not leave the two disagreeing. A change is not complete until `design.md` matches.
+
+## General Working Principles
+
+- Follow existing patterns before introducing new ones; keep changes focused and minimal.
+- Keep the module layering from design.md section 7: `views` → `rules` → `store` → `db`; `sync/sync.js` → `store`, `auth`, `drive`. Never import upwards. Views never write.
+- All data writes go through `store.js` (`setBox`, `mergeRecords`, `importMerge`, `saveSync`, ...). Never touch IndexedDB or `localStorage` data from elsewhere.
+- No build step and no dependencies: plain HTML, CSS and ES modules. The only external script is Google's sign-in script, loaded lazily by `sync/auth.js`. If a package were ever unavoidable it must come from the Equinix Nexus npm registry (`https://nexus.equinix.com/repository/Equinix-NPM-Release/`), pinned and vendored; never from a public registry or CDN.
+- Run locally with `python3 -m http.server 5173` (ES modules need http, not `file://`). Developer-only features (sample data) must be gated by `DEV` from `js/dev.js`; the same code is deployed to GitHub Pages. See `README.md` for run, deploy and Google setup steps; keep it current.
+
+## Tests
+
+Do not add or modify test cases for now unless explicitly requested.
+
+## Data Invariants (do not weaken)
+
+- A day is a 17-character string of `0`-`3`, one per box, in the permanent order in `slots.js`. Never reorder, insert or remove boxes without a format version bump and a migration.
+- Values: `0` not marked, `1` prayed, `2` made up (farz only), `3` Jumu'ah (`zohar_4_farz`, Fridays only). Every write and import passes `validValue`.
+- "Missed" and "owed" are derived (past day, farz at 0, on or after the start date). Never store them.
+- Days that become all zeros are kept, never deleted (merge tombstones). Absent day means all zeros.
+- Date keys are browser-local `YYYY-MM-DD` strings, never UTC.
+- Every day edit sets its `u` (epoch seconds). Merges are per day, newest `u` wins; ties keep local. Import merges, it does not replace.
+- Start date hides data, never deletes it.
+
+## Sync Invariants
+
+- No backend, no secrets. The Google client ID in `js/config.js` is public.
+- Always pull before push. Upload only files whose content hash differs from the recorded Drive hash, or which are missing on Drive.
+- Only one sync at a time across tabs (`navigator.locks`). Automatic sync is at most once per 24 hours; manual Sync now is always allowed.
+- A failed sync must never advance `lastSync` and must never lose local data.
+- Never log or display tokens, and never put user data in URLs.
+
+## Code Documentation Style
+
+- Keep inline comments minimal: a brief single line only where logic is non-obvious.
+- Explain behavior, flows and rules in `design.md`, not in code.
+- Repository structure belongs in `design.md` section 8, not in file headers beyond one line.
+
+## UI Conventions
+
+- Mobile first; layouts must work from 320px wide. Colors come from the CSS variables in `css/app.css` and must work in light and dark mode.
+- Views return HTML strings and use `data-a` attributes for actions; handlers live in `app.js`. Escape nothing that is not user text; user-entered text does not exist in this app today, so keep it that way or add escaping.
+- Use plain, sentence-case copy. Avoid "please", "successfully" and exclamation marks.
