@@ -63,8 +63,10 @@ You do this once, as the developer:
    - App name: `Salah tracker`. User support email and developer contact email: your email.
    - Audience / User type: **External**.
    - Data access / Scopes: **Add or remove scopes** → find `.../auth/drive.file` ("See, edit, create and delete only the specific Google Drive files you use with this app") → add it. This is the only scope the app uses, and Google counts it as non-sensitive.
-   - You do not need a logo, homepage or privacy policy link. Leaving them out avoids extra review.
-5. **Publish the app:** on the consent screen / Audience page, click **Publish app** (move from *Testing* to *In production*). Otherwise only people you list as test users can sign in, and their permission expires every 7 days. With only a non-sensitive scope no Google review is needed.
+   - **Branding page:** the repo has `about.html` (use as *Application home page*) and `privacy.html` (use as *Application privacy policy link*), both linked from Settings. Fill in the required items: app name, user support email, and the developer contact email (at the bottom). Leave the logo, home page, privacy policy, terms and authorized domains empty. Google reviews branding only when you add those, and they must sit on a domain you own and can verify, which `github.io` is not.
+5. **Choose how to run the app:**
+   - **Testing (simplest, fine for yourself and family):** leave the app in *Testing*. Under Audience → Test users, add the Google accounts that will use it (up to 100). Everyone sees a one-time "Google hasn't verified this app" screen (Advanced → Continue), and each person has to allow access again about every 7 days.
+   - **In production (anyone can sign in, no weekly re-allow):** click **Publish app** on the Audience page. If the console insists on a home page, privacy policy link or authorized domain first, you need a custom domain you own: point GitHub Pages at it (repository Settings → Pages → Custom domain), verify it in Google Search Console, add it as an authorized domain, and add it to the client's JavaScript origins. Use Testing until then. Move to the custom domain before you have data, because browser data is tied to the web address.
 6. **Create the client ID:** APIs & Services → **Credentials** → **Create credentials** → **OAuth client ID** → Application type **Web application** → name `salah-tracker web`.
    - **Authorized JavaScript origins** (origin only: no path, no trailing slash) – add both:
      - `http://localhost:5173`
@@ -85,7 +87,7 @@ Troubleshooting:
 | Message | Cause and fix |
 |---|---|
 | `Error 400: origin_mismatch` | The address you opened is not in *Authorized JavaScript origins*. Add it exactly (scheme + host + port, no path). Changes can take a few minutes to apply. |
-| `Access blocked ... has not completed verification` or `not a test user` | The app is still in *Testing*. Publish it, or add your account under test users. |
+| `Access blocked ... has not completed verification` or `not a test user` | The app is in *Testing* and your account is not listed. Add it under Audience → Test users (or publish the app). |
 | `accessNotConfigured` or a 403 mentioning the Drive API | Step 3 was skipped. Enable the Google Drive API in the same project. |
 | Popup does nothing | The browser blocked the popup. Allow popups for the site and press Connect again. |
 | "Sign in" banner on Today | Google sign-in is only remembered for about an hour and silent re-sign-in does not always work (more often outside Chrome). Tap the banner's button to sign in again. |

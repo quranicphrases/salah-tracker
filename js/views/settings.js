@@ -37,5 +37,6 @@ export function settingsView() {
     '<div class="field"><div>Import data<small>Merges a backup file into your data. For each day the newest edit wins.</small></div><button class="btn" data-a="import">Import</button></div>' +
     (DEV ? '<div class="sh"><span>Developer</span></div>' + sample : '<div class="sh"><span>Data</span></div>') +
     '<div class="field"><div>Erase local data<small>Deletes everything stored in this browser. Drive files are not touched.</small></div><button class="btn" data-a="erase">Erase</button></div>' +
-    '<div class="hint" style="margin-top:12px">Storage: one 17-character string per day, one character per box. 0 unmarked, 1 prayed, 2 made up, 3 Jumu\'ah.</div>';
+    '<div class="hint" style="margin-top:12px"><a href="about.html">About</a> · <a href="privacy.html">Privacy policy</a></div>' +
+    '<div class="hint" style="margin-top:6px">Storage: one 17-character string per day, one character per box. 0 unmarked, 1 prayed, 2 made up, 3 Jumu\'ah.</div>';
 }

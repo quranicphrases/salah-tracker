@@ -134,7 +134,7 @@ Merge granularity is the whole day (all 17 boxes), not per box. Concurrent uploa
 
 ### Google setup (one time, done by the developer)
 
-1. Google Cloud console → new project → OAuth consent screen (External, then publish to Production; `drive.file` is a non-sensitive scope).
+1. Google Cloud console → new project → enable the Drive API → OAuth consent screen (External; fill only app name and the two emails). Keep it in Testing with test users, or publish to Production, which may need a verified custom domain for the branding links (`github.io` cannot be verified). `drive.file` is a non-sensitive scope.
 2. Credentials → OAuth client ID → Web application. Authorized JavaScript origins: the GitHub Pages origin and `http://localhost:5173` for development.
 3. Put the client ID in `js/config.js` (`GOOGLE_CLIENT_ID`). It is public, not a secret.
 
@@ -189,6 +189,8 @@ Dependency rules (a DAG; never import upwards):
 | `js/sync/drive.js` | Drive REST calls |
 | `js/sync/sync.js` | Pull, merge, push orchestration and status |
 | `.claude/launch.json` | Dev server (`python3 -m http.server 5173`) |
+| `about.html` | Static home page for the Google consent screen: what the app does, links to the app and privacy policy |
+| `privacy.html` | Static privacy policy (data stays in the browser; optional Drive backup with the `drive.file` scope only) |
 | `README.md` | Run locally, deploy to GitHub Pages, Google Drive setup and troubleshooting |
 | `.gitignore` | Ignores `.DS_Store` and local Claude settings |
 
