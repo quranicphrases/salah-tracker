@@ -22,6 +22,10 @@ This document explains how AI coding agents should work in this repository.
 - No build step and no dependencies: plain HTML, CSS and ES modules. The only external script is Google's sign-in script, loaded lazily by `sync/auth.js`. If a package were ever unavoidable it must come from the Equinix Nexus npm registry (`https://nexus.equinix.com/repository/Equinix-NPM-Release/`), pinned and vendored; never from a public registry or CDN.
 - Run locally with `python3 -m http.server 5173` (ES modules need http, not `file://`). Developer-only features (sample data) must be gated by `DEV` from `js/dev.js`; the same code is deployed to GitHub Pages. See `README.md` for run, deploy and Google setup steps; keep it current.
 
+## Offline cache
+
+`sw.js` precaches the files listed in its `PRECACHE` array. Whenever you add, rename or remove a file that the app loads (JS module, CSS, HTML, icon, manifest), update `PRECACHE` in the same change. There is no version number to bump: the cache is named from a hash of the files. Never cache or intercept cross-origin requests (Google sign-in, Drive). Do not regenerate or hand-edit PNG icons; change `tools/make_icons.py` and `icons/icon.svg` together and rerun the script.
+
 ## Tests
 
 Do not add or modify test cases for now unless explicitly requested.

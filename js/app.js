@@ -11,6 +11,7 @@ import { statsView, shiftStats } from './views/stats.js';
 import { settingsView } from './views/settings.js';
 import { categoryCss } from './slots.js';
 import { DEV } from './dev.js';
+import { initPwa, subscribePwa, installApp, requestCheck, applyUpdate } from './pwa.js';
 
 const app = document.getElementById('app');
 const viewEl = document.getElementById('view');
@@ -166,6 +167,9 @@ const A = {
     const r = await sync.connect();
     if (r && !r.ok && !r.skipped) alert(r.message || 'Could not connect to Google Drive.');
   },
+  async 'pwa-install'() { await installApp(); },
+  'pwa-check'() { requestCheck(true); },
+  'pwa-apply'() { applyUpdate(); },
   async 'sync-now'() { await sync.syncNow({ interactive: true }); },
   async 'sync-disconnect'() { if (confirm('Stop syncing with Google Drive?')) await sync.disconnect(); }
 };
@@ -238,6 +242,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) tick
   }
   store.subscribe(() => render());
   sync.subscribe(() => render());
+  subscribePwa(() => render());
   render(true);
+  initPwa();
   sync.maybeAutoSync();
 })();
