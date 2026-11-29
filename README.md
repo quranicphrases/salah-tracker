@@ -1,4 +1,4 @@
-# Salah tracker
+# Salah tracker: free namaz tracker and qaza namaz register
 
 A mobile-first web app that works like an attendance register for the five daily prayers: which farz, witr, sunnat and nafl you prayed, missed, or made up, day by day, for years. Everything is stored in your own browser, with optional backup to your own Google Drive. There is no server.
 
@@ -25,6 +25,25 @@ Open <http://localhost:5173>.
   - The default is `DEV_TOOLS` in `js/config.js`: `'auto'` (on for localhost only), or `true` / `false`.
 - **After editing a file** the browser may show an old copy. Do a hard reload (Cmd+Shift+R on Mac, Ctrl+Shift+R elsewhere).
 - Your data lives in this browser's IndexedDB for the page's origin (`http://localhost:5173` is a different origin from your GitHub Pages address, so they never share data). Settings → Erase local data starts over.
+
+## Search engines (Google and Bing)
+
+The pages carry titles, descriptions, canonical links, social tags and structured data, and `about.html` has plain-language text and an FAQ in English and Roman Urdu (namaz, qaza namaz ka hisab, farz, sunnat, nafl, witr, jumma and so on). `sitemap.xml` lists the three pages. A `robots.txt` is not used: crawlers only read it at the very root of `github.io`, which you do not control.
+
+Do this once after deploying (nothing here can be done from the code):
+
+1. **Google:** open <https://search.google.com/search-console> → *Add property* → choose **URL prefix** (not "Domain") → enter `https://quranicphrases.github.io/salah-tracker/` → verify with the **HTML tag** method: copy the `<meta name="google-site-verification" ...>` line into the `<head>` of `index.html` (there is a comment marking the spot), push, wait for the deploy, press *Verify*.
+2. **Submit the sitemap:** Search Console → Sitemaps → enter `sitemap.xml` → Submit.
+3. **Ask for indexing:** Search Console → URL inspection → paste each of the three page addresses → *Request indexing*.
+4. **Bing:** open <https://www.bing.com/webmasters> → sign in → *Import* → *Google Search Console* → pick the site. This brings the site and its sitemap across; no second verification is needed.
+5. **Give it a link:** on the GitHub repository page, click the gear next to *About*, set **Website** to the Pages address and add topics such as `namaz`, `salah`, `qaza`, `prayer-tracker`, `islam`, `pwa`.
+6. **Check later:** search for `site:quranicphrases.github.io/salah-tracker` (pages appear in days to weeks), then for "namaz tracker", "qaza namaz ka hisab" and "salah tracker".
+
+Good to know:
+
+- Google and Bing ignore the `keywords` meta tag for ranking; the words that matter are in the title, headings and visible text, which is where they are.
+- A new page on a shared `github.io` address ranks slowly and low at first. A custom domain, links from other sites, and real content over time are what move it up.
+- If the web address ever changes, update it in `index.html`, `about.html`, `privacy.html` and `sitemap.xml`.
 
 ## Install and offline
 

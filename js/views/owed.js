@@ -30,7 +30,7 @@ export function owedView() {
       '<button class="btn" data-a="owed-undo" data-d="' + x.d + '" data-i="' + x.i + '">Undo</button></div>';
   }).join('');
   return '<div class="h1" style="margin:2px 2px 10px">Owed</div>' +
-    '<div class="hero"><span>Farz owed</span><b>' + list.length + '</b><div class="tiles">' +
+    '<div class="hero"><span>Farz owed (qaza)</span><b>' + list.length + '</b><div class="tiles">' +
     PRAYERS.map(p => '<div class="tile' + (by[p] ? '' : ' z') + '"><span>' + PNAME[p] + '</span><b>' + by[p] + '</b></div>').join('') + '</div></div>' +
     (list.length
       ? '<div class="sh"><span>Oldest first</span><small>Showing ' + Math.min(5, list.length) + ' of ' + list.length + '</small></div>' + list.slice(0, 5).map(x => row(x, T)).join('')

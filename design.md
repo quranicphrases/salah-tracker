@@ -113,6 +113,15 @@ The app is an installable web app (PWA) that opens without internet.
 - **Cache list rule:** when a file the app loads is added, renamed or removed, update `PRECACHE` in `sw.js` (and the icon script if icons change).
 - State of the cache (`active`, `pending`) lives in the Cache Storage entry `salah-meta`; cache names are `salah-app-<hash>`.
 
+## 5c. Search engine visibility
+
+- **Pages:** `index.html` (the app), `about.html` (indexable explanation and FAQ), `privacy.html`. Each has a title, description, canonical link and robots tag; `index.html` and `about.html` also have Open Graph and Twitter tags and JSON-LD (`WebApplication`, and `FAQPage` mirroring the visible FAQ).
+- **Crawlable text:** `index.html` ships a short visible intro inside `#view` (heading, summary, links to About and Privacy) that the app replaces when it starts, so crawlers that do not run JavaScript still see content. The welcome card and the Owed tab use the natural words "namaz" and "qaza".
+- **Keywords:** English and Roman Urdu terms (namaz, qaza namaz ka hisab, chhooti hui namaz, panj waqta namaz, farz, sunnat, nafl, witr, jumma, spelling variants such as Zuhr/Dhuhr, Asr/Asar, Fajr/Fajar) are used in the title, headings, `about.html` text and FAQ. Roman Urdu paragraphs carry `lang="ur-Latn"`. The `keywords` meta tag is kept short and is not relied on. Do not claim features the app does not have (no prayer times, no reminders).
+- **`sitemap.xml`** lists the three pages with absolute URLs. There is no `robots.txt` because it would not be at the host root.
+- **Base address** `https://quranicphrases.github.io/salah-tracker/` appears in the canonical links, Open Graph tags, JSON-LD and `sitemap.xml`; change all of them if it moves.
+- **Verification tags** for Google and Bing are added to `index.html` by the owner (see README, "Search engines").
+
 ## 6. Google Drive backup
 
 No backend. The page signs in with Google Identity Services (token model) and calls the Drive REST API directly. Scope `drive.file`: the app sees only files it created. Files live in a visible Drive folder named `salah-tracker`.
@@ -206,6 +215,7 @@ Dependency rules (a DAG; never import upwards):
 | `js/sync/drive.js` | Drive REST calls |
 | `js/sync/sync.js` | Pull, merge, push orchestration and status |
 | `.claude/launch.json` | Dev server (`python3 -m http.server 5173`) |
+| `sitemap.xml` | Sitemap of the three public pages, submitted in Search Console and imported by Bing |
 | `about.html` | Static home page for the Google consent screen: what the app does, links to the app and privacy policy |
 | `privacy.html` | Static privacy policy (data stays in the browser; optional Drive backup with the `drive.file` scope only) |
 | `README.md` | Run locally, deploy to GitHub Pages, Google Drive setup and troubleshooting |
@@ -240,4 +250,4 @@ Dependency rules (a DAG; never import upwards):
 
 ## 10. Deferred
 
-Tablet and desktop layouts; search-engine optimisation; prayer times and reminders; bulk marking of day ranges; an "excused" value (digits 4 to 9 are free); per-box merge; File System Access auto-save.
+Tablet and desktop layouts; prayer times and reminders; bulk marking of day ranges; an "excused" value (digits 4 to 9 are free); per-box merge; File System Access auto-save.

@@ -66,8 +66,8 @@ export function dayView(d, mode) {
 
 export function welcomeView() {
   return '<div class="top"><div class="h1">Welcome</div></div>' +
-    '<div class="hero"><b style="font-size:20px">Track every prayer, day by day</b>' +
-    '<p class="sub" style="margin:8px 0 0">Mark farz, witr, sunnat and nafl boxes. Anything you don\'t mark by midnight counts as missed, and missed farz shows up under Owed so you can make it up.</p></div>' +
+    '<div class="hero"><b style="font-size:20px">Salah (namaz) tracker</b>' +
+    '<p class="sub" style="margin:8px 0 0">Mark farz, witr, sunnat and nafl for Fajr, Zohar, Asr, Maghrib and Isha. Anything you don\'t mark by midnight counts as missed, and missed farz shows up under Owed (qaza) so you can make it up.</p></div>' +
     '<div class="field"><div>When do you want to start tracking?<small>Days before this date are ignored. You can change it later in Settings.</small></div><input type="date" id="welcomeDate" value="' + today() + '" max="' + today() + '"></div>' +
     '<div class="stack"><button class="btn p wide" data-a="welcome-start">Start tracking</button>' +
     '<button class="btn wide" data-a="welcome-import">Import a backup file</button>' +

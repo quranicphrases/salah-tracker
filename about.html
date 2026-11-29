@@ -7,32 +7,87 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>Salah tracker</title>
-<meta name="description" content="A free, private prayer register for tracking your daily prayers, with optional backup to your own Google Drive.">
+<title>Namaz Tracker – Qaza Namaz ka Hisab &amp; Daily Salah Register</title>
+<meta name="description" content="Salah tracker is a free namaz tracker: record farz, sunnat, nafl and witr for Fajr, Zohar, Asr, Maghrib and Isha, keep qaza namaz ka hisab and make up missed prayers.">
+<meta name="keywords" content="namaz tracker, salah tracker, salat tracker, prayer tracker, qaza namaz ka hisab, qaza namaz tracker, namaz ka hisab, namaz ka record, chhooti hui namaz, missed prayers tracker, farz sunnat nafl witr, jumma ki namaz, panj waqta namaz, free namaz tracker app">
+<meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large">
+<link rel="canonical" href="https://quranicphrases.github.io/salah-tracker/about.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Salah tracker">
+<meta property="og:title" content="Namaz Tracker – Qaza Namaz ka Hisab &amp; Daily Salah Register">
+<meta property="og:description" content="Free namaz tracker: farz, sunnat, nafl and witr every day, qaza namaz list, calendar and statistics. Private and offline.">
+<meta property="og:url" content="https://quranicphrases.github.io/salah-tracker/about.html">
+<meta property="og:image" content="https://quranicphrases.github.io/salah-tracker/icons/icon-512.png">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"What is a namaz tracker (salah tracker)?","acceptedAnswer":{"@type":"Answer","text":"A namaz tracker, also called a salah or salat tracker, is an app that records which of your five daily prayers you prayed, missed or made up, day after day, like an attendance register. Salah tracker is a free one that runs in your browser."}},
+{"@type":"Question","name":"Qaza namaz ka hisab kaise rakhein?","acceptedAnswer":{"@type":"Answer","text":"Salah tracker mein jo farz namaz us din mark na ho, woh din guzarne ke baad khud ba khud Owed (qaza) list mein aa jati hai. Jab aap woh qaza namaz parh lein to Owed tab mein Made up dabayein. Har namaz ke hisab se baqi qaza namazon ki ginti bhi nazar aati hai."}},
+{"@type":"Question","name":"How do I keep track of missed prayers (qaza)?","acceptedAnswer":{"@type":"Answer","text":"Any farz prayer you do not mark by the end of the day is counted as missed and added to your Owed (qaza) list, with a count for each prayer and the oldest missed prayers on top. Tap Made up when you have prayed it, and tap Undo if you tapped by mistake."}},
+{"@type":"Question","name":"Jumma (Jumu'ah) ki namaz ka kya hisab hota hai?","acceptedAnswer":{"@type":"Answer","text":"Jumma ke din Zohar ki jagah Jumma ki 2 rakat farz hoti hain. Agar jumma chhoot jaye to us din Zohar ke 4 farz parhne hote hain, aur woh bhi chhoot jayein to woh Zohar ke 4 farz ki qaza ban jati hai."}},
+{"@type":"Question","name":"Does it show prayer times or send reminders?","acceptedAnswer":{"@type":"Answer","text":"No. Salah tracker is a register, not a timetable: it does not show prayer times or send reminders. Use your favourite prayer-times app alongside it."}},
+{"@type":"Question","name":"Namaz tracker free hai? Mera data safe hai?","acceptedAnswer":{"@type":"Answer","text":"Ji haan, yeh bilkul free hai aur koi account nahi banana parta. Aap ka data sirf aap ke apne browser mein rehta hai. Chahein to apne Google Drive mein backup bhi le sakte hain."}}
+]}</script>
 <style>
-  :root{--bg:#fff;--text:#1f1f1d;--muted:#5f5e5a;--link:#185FA5;--btn:#1f1f1d;--on:#fff}
-  @media (prefers-color-scheme:dark){:root{--bg:#1c1c1a;--text:#f1efe8;--muted:#b4b2a9;--link:#85B7EB;--btn:#f1efe8;--on:#1c1c1a}}
-  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-  main{max-width:680px;margin:0 auto;padding:28px 18px 48px}
-  h1{font-size:28px;margin:0 0 6px}h2{font-size:18px;margin:26px 0 6px}
-  .btn{display:inline-block;margin:14px 0;padding:12px 22px;border-radius:10px;background:var(--btn);color:var(--on);text-decoration:none;font-weight:600}
+  :root{--bg:#fff;--text:#1f1f1d;--muted:#5f5e5a;--link:#185FA5;--btn:#1f1f1d;--on:#fff;--line:rgba(0,0,0,.12)}
+  @media (prefers-color-scheme:dark){:root{--bg:#1c1c1a;--text:#f1efe8;--muted:#b4b2a9;--link:#85B7EB;--btn:#f1efe8;--on:#1c1c1a;--line:rgba(255,255,255,.16)}}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  main{max-width:720px;margin:0 auto;padding:28px 18px 56px}
+  h1{font-size:28px;line-height:1.25;margin:0 0 10px}h2{font-size:20px;margin:32px 0 8px}h3{font-size:16px;margin:20px 0 4px}
+  p{margin:0 0 12px}ul{margin:0 0 12px;padding-left:22px}li{margin-bottom:4px}
+  .btn{display:inline-block;margin:10px 0 6px;padding:12px 22px;border-radius:10px;background:var(--btn);color:var(--on);text-decoration:none;font-weight:600}
   .muted{color:var(--muted)}a{color:var(--link)}
+  .faq{border-top:.5px solid var(--line);padding-top:4px}
+  footer{margin-top:36px;padding-top:14px;border-top:.5px solid var(--line);font-size:14px}
 </style>
 </head>
 <body>
 <main>
-  <h1>Salah tracker</h1>
-  <p class="muted">A free, private register for your daily prayers.</p>
-  <a class="btn" href="./">Open the app</a>
+  <h1>Salah tracker: free namaz tracker and qaza namaz register</h1>
+  <p>Salah tracker (also called a namaz tracker or salat tracker) is a free web app that records your five daily prayers (Fajr or Fajar, Zohar or Zuhr or Dhuhr, Asr or Asar, Maghrib and Isha) day after day, like an attendance register. Mark what you prayed, see what you missed, and keep a clear qaza namaz list until every missed prayer is made up.</p>
+  <p lang="ur-Latn">Yeh free namaz tracker aap ki rozana panj waqta namaz ka hisab rakhta hai. Har din Fajr, Zohar, Asr, Maghrib aur Isha ke farz, sunnat, nafl aur witr ka record banta hai. Jo namaz chhoot jaye woh qaza namaz ki list mein aa jati hai, aur jab aap use qaza parh lein to Made up mark kar dein. Is tarah chhooti hui namazon ka hisab hamesha saaf rehta hai.</p>
+  <a class="btn" href="./">Open the namaz tracker</a>
 
-  <h2>What it does</h2>
-  <p>Salah tracker works like an attendance register. For every day it records the five mandatory prayers (farz), witr, and the recommended and optional prayers (sunnat and nafl), so you can see at a glance what you prayed, missed or made up. Missed mandatory prayers are collected in an Owed list that you can tick off as you make them up. A calendar, streaks and statistics show your progress over months and years.</p>
+  <h2>What you can track</h2>
+  <ul>
+    <li><strong>Farz namaz</strong> (mandatory prayers) of all five times, with every missed farz collected as qaza (owed).</li>
+    <li><strong>Witr namaz</strong> (wajib), 3 rakat after Isha.</li>
+    <li><strong>Sunnat namaz</strong>: strongly recommended sunnat (sunnat muakkadah) and the other sunnat, plus <strong>nafl namaz</strong> (nafil), each shown in its own shape and shade.</li>
+    <li><strong>Jumma ki namaz</strong> (Jumu'ah) on Fridays. If Jumma is missed, the 4 farz of Zohar are owed.</li>
+    <li>A day-by-day <strong>calendar</strong> of every prayer, prayer <strong>streaks</strong>, and monthly and yearly <strong>statistics</strong> that show which prayer you miss most often.</li>
+  </ul>
 
-  <h2>Your data stays yours</h2>
-  <p>Everything is stored in your own browser. There is no account and no server. If you want a backup, you can connect your own Google Drive: the app then saves its data in a folder named <code>salah-tracker</code> and can only see the files it created there. See the <a href="privacy.html">privacy policy</a> for details.</p>
+  <h2>Namaz ka hisab, simply</h2>
+  <ul>
+    <li>Free: no account, no ads. Works in any modern browser on Android, iPhone and computers.</li>
+    <li>Private: your data stays in your own browser. Optional backup to your own Google Drive.</li>
+    <li>Works offline and can be added to your phone's home screen like an app.</li>
+    <li>Large, easy-to-read boxes, light and dark mode.</li>
+  </ul>
 
-  <h2>Links</h2>
-  <p><a href="privacy.html">Privacy policy</a> · <a href="https://github.com/quranicphrases/salah-tracker">Source code</a></p>
+  <h2>Frequently asked questions</h2>
+  <div class="faq">
+    <h3>What is a namaz tracker (salah tracker)?</h3>
+    <p>A namaz tracker, also called a salah or salat tracker, is an app that records which of your five daily prayers you prayed, missed or made up, day after day, like an attendance register. Salah tracker is a free one that runs in your browser.</p>
+
+    <h3>Qaza namaz ka hisab kaise rakhein?</h3>
+    <p lang="ur-Latn">Salah tracker mein jo farz namaz us din mark na ho, woh din guzarne ke baad khud ba khud Owed (qaza) list mein aa jati hai. Jab aap woh qaza namaz parh lein to Owed tab mein Made up dabayein. Har namaz ke hisab se baqi qaza namazon ki ginti bhi nazar aati hai.</p>
+
+    <h3>How do I keep track of missed prayers (qaza)?</h3>
+    <p>Any farz prayer you do not mark by the end of the day is counted as missed and added to your Owed (qaza) list, with a count for each prayer and the oldest missed prayers on top. Tap Made up when you have prayed it, and tap Undo if you tapped by mistake.</p>
+
+    <h3>Jumma (Jumu'ah) ki namaz ka kya hisab hota hai?</h3>
+    <p lang="ur-Latn">Jumma ke din Zohar ki jagah Jumma ki 2 rakat farz hoti hain. Agar jumma chhoot jaye to us din Zohar ke 4 farz parhne hote hain, aur woh bhi chhoot jayein to woh Zohar ke 4 farz ki qaza ban jati hai.</p>
+
+    <h3>Does it show prayer times or send reminders?</h3>
+    <p>No. Salah tracker is a register, not a timetable: it does not show prayer times or send reminders. Use your favourite prayer-times app alongside it.</p>
+
+    <h3>Namaz tracker free hai? Mera data safe hai?</h3>
+    <p lang="ur-Latn">Ji haan, yeh bilkul free hai aur koi account nahi banana parta. Aap ka data sirf aap ke apne browser mein rehta hai. Chahein to apne Google Drive mein backup bhi le sakte hain.</p>
+  </div>
+
+  <footer>
+    <a href="./">Open the app</a> · <a href="privacy.html">Privacy policy</a> · <a href="https://github.com/quranicphrases/salah-tracker">Source code</a>
+  </footer>
 </main>
 </body>
 </html>
