@@ -1,5 +1,5 @@
 // Set GOOGLE_CLIENT_ID to enable Google Drive backup (see design.md, "Google setup").
-export const GOOGLE_CLIENT_ID = '';
+export const GOOGLE_CLIENT_ID = '544111888626-vjtqn89o4acnb5spb7b4bl3ncv0g0m7n.apps.googleusercontent.com';
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export const DRIVE_FOLDER_NAME = 'salah-tracker';
 export const SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000;
