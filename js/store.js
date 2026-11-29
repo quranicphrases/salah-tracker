@@ -1,6 +1,6 @@
 // In-memory cache of all days + meta, backed by IndexedDB. Single owner of persistence and merge rules.
 import * as db from './db.js';
-import { SLOTS, N, PRAYERS, FARZ_IDX, ROWS, ZOHAR_FARZ, validValue } from './slots.js';
+import { SLOTS, N, PRAYERS, FARZ_IDX, ROWS, ZOHAR_FARZ, SYNCED_PREFS, validValue } from './slots.js';
 import { today, addDays, range, dow, parse, nowSec, isDateKey } from './dates.js';
 import { FORMAT_VERSION } from './config.js';
 
@@ -50,8 +50,30 @@ export function yearObject(y) {
   for (const [d, r] of cache) if (d.startsWith(y + '-')) days[d] = [r.s, r.u];
   return { v: FORMAT_VERSION, year: +y, days };
 }
+// Synced preferences: only included once the user has changed one, so an untouched device never overrides another.
+function prefsPart() {
+  const updated = getPref('prefsUpdated', 0);
+  if (!(updated > 0)) return {};
+  const prefs = {};
+  SYNCED_PREFS.forEach(k => { prefs[k] = getPref(k, true); });
+  return { prefs, prefsUpdated: updated };
+}
 export function settingsObject() {
-  return { v: FORMAT_VERSION, startDate: meta.startDate, startDateUpdated: meta.startDateUpdated };
+  return { v: FORMAT_VERSION, startDate: meta.startDate, startDateUpdated: meta.startDateUpdated, ...prefsPart() };
+}
+export const hasSettingsToSync = () => meta.startDateUpdated > 0 || getPref('prefsUpdated', 0) > 0;
+export function setSyncedPref(k, v) {
+  setPref(k, v);
+  setPref('prefsUpdated', nowSec());
+  notify();
+}
+// Newest change wins for the whole group of synced preferences.
+export function mergeSyncedPrefs(prefs, updated) {
+  if (!prefs || !(updated > getPref('prefsUpdated', 0))) return false;
+  SYNCED_PREFS.forEach(k => { if (typeof prefs[k] === 'boolean') setPref(k, prefs[k]); });
+  setPref('prefsUpdated', updated);
+  notify();
+  return true;
 }
 
 /* ---------- writes ---------- */
@@ -114,7 +136,7 @@ export async function mergeStartDate(startDate, updated) {
 export function exportData() {
   const days = {};
   for (const [d, r] of cache) days[d] = [r.s, r.u];
-  return { v: FORMAT_VERSION, exportedAt: nowSec(), startDate: meta.startDate, startDateUpdated: meta.startDateUpdated, days };
+  return { v: FORMAT_VERSION, exportedAt: nowSec(), startDate: meta.startDate, startDateUpdated: meta.startDateUpdated, ...prefsPart(), days };
 }
 export function parseImport(o) {
   if (!o || typeof o !== 'object' || (o.v !== 1 && o.v !== 2)) return { error: 'This file is not a Salah tracker export.' };
@@ -129,13 +151,14 @@ export function parseImport(o) {
     for (let i = 0; i < N; i++) if (!validValue(d, i, +s[i])) return { error: 'Invalid value on ' + d + '.' };
     records.push({ d, s, u });
   }
-  return { records, startDate: o.startDate, startDateUpdated: o.v === 2 ? (o.startDateUpdated || 0) : 0 };
+  return { records, startDate: o.startDate, startDateUpdated: o.v === 2 ? (o.startDateUpdated || 0) : 0, prefs: o.prefs, prefsUpdated: o.prefsUpdated || 0 };
 }
 // Import merges per day (newest wins) and never pushes anything by itself; sync runs on its normal schedule.
 export async function importMerge(parsed) {
   await load();
   const n = await mergeRecords(parsed.records);
   await mergeStartDate(parsed.startDate, parsed.startDateUpdated);
+  mergeSyncedPrefs(parsed.prefs, parsed.prefsUpdated);
   if (!meta.onboarded) await saveMeta({ onboarded: true });
   return n;
 }

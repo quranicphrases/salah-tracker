@@ -26,6 +26,10 @@ This document explains how AI coding agents should work in this repository.
 
 `sw.js` precaches the files listed in its `PRECACHE` array. Whenever you add, rename or remove a file that the app loads (JS module, CSS, HTML, icon, manifest), update `PRECACHE` in the same change. There is no version number to bump: the cache is named from a hash of the files. Never cache or intercept cross-origin requests (Google sign-in, Drive). Do not regenerate or hand-edit PNG icons; change `tools/make_icons.py` and `icons/icon.svg` together and rerun the script.
 
+## Release version
+
+`APP_VERSION` in `js/config.js` is the release number (`1.01`, `1.02`, ...). Settings shows it as `1.01_<fingerprint>`. When a change is user-visible, tell the developer what changed and **ask them to confirm the new version number before you change it**. Never bump, reset or skip a number silently. Updates are detected by content, so this number is a label for people, not what makes updates work.
+
 ## Search visibility
 
 Public pages keep their title, description, canonical link and structured data. When adding a public page, add it to `sitemap.xml` and link it from `about.html`. Keep claims truthful (no prayer times or reminders). If the site address changes, update every place listed in `design.md` section 5c.

@@ -6,6 +6,7 @@ import * as auth from '../sync/auth.js';
 import { getState } from '../sync/sync.js';
 import { DEV } from '../dev.js';
 import { pwaState as P, isIOS } from '../pwa.js';
+import { APP_VERSION } from '../config.js';
 
 const when = ms => (ms ? new Date(ms).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'never');
 
@@ -16,24 +17,25 @@ function driveSection() {
   auth.preload().catch(() => {});
   const sy = store.getMeta().sync, st = getState();
   if (!sy.enabled) {
-    return '<div class="field"><div>Google Drive backup<small>Saves your data into a "salah-tracker" folder in your own Google Drive. Nothing goes through any server of ours.</small></div><button class="btn p" data-a="sync-connect">Connect</button></div>';
+    const busy = st.status === 'syncing';
+    return '<div class="field"><div>Google Drive backup<small>Saves your data into a "salah-tracker" folder in your own Google Drive. Nothing goes through any server of ours.</small></div><button class="btn p" data-a="sync-connect" ' + (busy ? 'disabled' : '') + '>' + (busy ? 'Connecting…' : 'Connect') + '</button></div>';
   }
   const line = st.status === 'syncing' ? 'Syncing…' : (st.message || (sy.lastError ? 'Last attempt failed: ' + sy.lastError : 'Connected'));
-  return '<div class="field"><div>Google Drive backup<small>' + line + '<br>Last sync: ' + when(sy.lastSync) + '. Syncs when you open the app, at most once every 24 hours.</small></div><button class="btn p" data-a="sync-now">Sync now</button></div>' +
+  return '<div class="field"><div>Google Drive backup<small>' + line + '<br>Last sync: ' + when(sy.lastSync) + '. Syncs when you open the app, at most once every 24 hours.</small></div><button class="btn p" data-a="sync-now" ' + (st.status === 'syncing' ? 'disabled' : '') + '>' + (st.status === 'syncing' ? 'Syncing…' : 'Sync now') + '</button></div>' +
     '<div class="field"><div>Disconnect<small>Stops syncing. Files already in your Drive are kept.</small></div><button class="btn" data-a="sync-disconnect">Disconnect</button></div>';
 }
 
 const field = (title, text, action = '') => '<div class="field"><div>' + title + '<small>' + text + '</small></div>' + action + '</div>';
 
 function appSection() {
-  let rows = '<div class="sh"><span>App</span></div>';
-  if (P.installed) rows += field('Install app', 'Installed on this device.');
+  let rows = '<div class="sh"><span>App</span></div>' + field('Version', APP_VERSION + (P.version ? '_' + P.version : ''));
+  if (P.installed) rows += field('Install app', 'Installed on this device.', auth.isConfigured() ? '<button class="btn" data-a="popup-help">Pop-up help</button>' : '');
   else if (P.canInstall) rows += field('Install app', 'Adds Salah tracker to your home screen so it opens like an app.', '<button class="btn p" data-a="pwa-install">Install</button>');
   else if (isIOS()) rows += field('Install app', 'In Safari tap the Share button, then "Add to Home Screen". The installed app keeps its own data, separate from Safari, so use Drive backup or Export and Import to move it.');
   let off;
   if (!P.supported) off = 'Not supported in this browser.';
   else if (!P.enabled) off = 'Off on localhost. Add ?sw=1 to the address to try it.';
-  else if (P.controlled) off = 'Ready: the app opens without internet' + (P.version ? '. Version ' + P.version : '') + '.';
+  else if (P.controlled) off = 'Ready: the app opens without internet.';
   else off = 'Getting ready. Open the app once with internet.';
   if (P.message) off += ' ' + P.message;
   if (!P.online) off += ' You are offline.';
@@ -61,6 +63,5 @@ export function settingsView() {
     '<div class="field"><div>Import data<small>Merges a backup file into your data. For each day the newest edit wins.</small></div><button class="btn" data-a="import">Import</button></div>' +
     (DEV ? '<div class="sh"><span>Developer</span></div>' + sample : '<div class="sh"><span>Data</span></div>') +
     '<div class="field"><div>Erase local data<small>Deletes everything stored in this browser. Drive files are not touched.</small></div><button class="btn" data-a="erase">Erase</button></div>' +
-    '<div class="hint" style="margin-top:12px"><a href="about.html">About</a> · <a href="privacy.html">Privacy policy</a></div>' +
-    '<div class="hint" style="margin-top:6px">Storage: one 17-character string per day, one character per box. 0 unmarked, 1 prayed, 2 made up, 3 Jumu\'ah.</div>';
+    '<div class="hint" style="margin-top:12px"><a href="about.html">About</a> · <a href="privacy.html">Privacy policy</a></div>';
 }

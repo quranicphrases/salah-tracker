@@ -8,7 +8,8 @@ export const pwaState = {
   controlled: false,   // the worker is active, so the app can open offline
   updateReady: false,
   checking: false,
-  version: '',
+  version: '',          // fingerprint of the files in the active cache
+  pendingVersion: '',   // release number of a downloaded update
   message: '',
   canInstall: false,
   installed: false,
@@ -24,11 +25,16 @@ let checkTimer = null;
 export const subscribePwa = f => { listeners.add(f); return () => listeners.delete(f); };
 function emit() {
   const b = document.getElementById('update-banner');
-  if (b) b.hidden = !pwaState.updateReady;
+  if (b) {
+    b.hidden = !pwaState.updateReady;
+    const span = b.querySelector('span');
+    if (span) span.textContent = pwaState.pendingVersion ? 'Version ' + pwaState.pendingVersion + ' is ready.' : 'A new version is ready.';
+  }
   listeners.forEach(f => { try { f(); } catch (e) { console.error(e); } });
 }
 
 export const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+export const isDesktop = () => !isIOS() && !/android/i.test(navigator.userAgent);
 export const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 // ?sw=1 / ?sw=0 in the URL is remembered; ?sw=auto clears it. Default: on everywhere except localhost.
@@ -46,13 +52,17 @@ function swEnabled() {
 
 // The install event can fire before initPwa runs, so listen from module load.
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; pwaState.canInstall = true; emit(); });
-window.addEventListener('appinstalled', () => { deferredPrompt = null; pwaState.canInstall = false; pwaState.installed = true; emit(); });
+window.addEventListener('appinstalled', () => {
+  deferredPrompt = null; pwaState.canInstall = false; pwaState.installed = true; emit();
+  window.dispatchEvent(new CustomEvent('salah:installed'));
+});
 window.addEventListener('online', () => { pwaState.online = true; emit(); requestCheck(false); });
 window.addEventListener('offline', () => { pwaState.online = false; emit(); });
 
 function onMessage(e) {
   const m = e.data || {};
   if (m.version) pwaState.version = m.version;
+  if (m.pendingVersion) pwaState.pendingVersion = m.pendingVersion;
   if (m.type === 'update-ready') { pwaState.updateReady = true; pwaState.checking = false; pwaState.message = ''; }
   else if (m.type === 'up-to-date') { pwaState.checking = false; pwaState.message = 'You have the latest version.'; }
   else if (m.type === 'check-failed') { pwaState.checking = false; pwaState.message = 'Could not check for updates. Try again when you are online.'; }

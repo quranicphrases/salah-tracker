@@ -44,6 +44,8 @@ export const FARZ_IDX = PRAYERS.map(p => SLOTS.findIndex(s => s.p === p && s.cat
 export const ROWS = PRAYERS.map(p => SLOTS.map((s, i) => (s.p === p ? i : -1)).filter(i => i >= 0));
 
 export const catOf = i => CATEGORIES[SLOTS[i].cat];
+// Browser preferences that travel with the backup (the "show missed as red" checkboxes).
+export const SYNCED_PREFS = Object.values(CATEGORIES).map(c => c.missedPref).filter(Boolean);
 // Class on every box element; the generated CSS below turns it into shape, outline and shade strength.
 export const catClass = i => 'cat-' + SLOTS[i].cat;
 

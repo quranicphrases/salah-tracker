@@ -65,11 +65,12 @@ async function run(interactive) {
     if (byName.get(f.name) === f) { versions[f.name] = f.version; hashes[f.name] = hash(canon(json)); }
   }
   if (remoteSettings && isDateKey(remoteSettings.startDate)) await store.mergeStartDate(remoteSettings.startDate, remoteSettings.startDateUpdated || 0);
+  if (remoteSettings) store.mergeSyncedPrefs(remoteSettings.prefs, remoteSettings.prefsUpdated || 0);
   for (const f of extras) await drive.remove(token, f.id);
 
   // Push: only files whose merged content differs from what Drive holds.
   const files = store.yearsPresent().map(y => ({ name: `salah-${y}.json`, obj: store.yearObject(y) }));
-  if (store.getMeta().startDateUpdated > 0) files.push({ name: 'settings.json', obj: store.settingsObject() });
+  if (store.hasSettingsToSync()) files.push({ name: 'settings.json', obj: store.settingsObject() });
   let uploaded = 0;
   for (const { name, obj } of files) {
     const body = canon(obj), h = hash(body);
@@ -92,7 +93,7 @@ async function runGuarded(interactive) {
   try {
     return await run(interactive);
   } catch (e) {
-    const needsLogin = e.code === 'NEEDS_LOGIN';
+    const needsLogin = e.code === 'NEEDS_LOGIN' || e.code === 'POPUP_BLOCKED';
     setState(needsLogin ? 'needs-login' : 'error', e.message || 'Sync failed.');
     if (!needsLogin) await store.saveSync({ lastError: e.message || 'Sync failed.' });
     return { ok: false, code: e.code, message: e.message };

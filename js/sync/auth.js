@@ -40,7 +40,9 @@ export async function getToken({ interactive }) {
         expiresAt = Date.now() + Number(r.expires_in) * 1000;
         resolve(token);
       },
-      error_callback: () => reject(authError('NEEDS_LOGIN', 'Google sign-in was cancelled or blocked.'))
+      error_callback: err => reject(err && err.type === 'popup_failed_to_open'
+        ? authError('POPUP_BLOCKED', 'Your browser blocked the Google sign-in window. Allow pop-ups for this app and try again.')
+        : authError('NEEDS_LOGIN', 'Google sign-in was cancelled or closed.'))
     });
     client.requestAccessToken({ prompt: interactive ? '' : 'none' });
   });

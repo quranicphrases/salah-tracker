@@ -11,11 +11,14 @@ import { statsView, shiftStats } from './views/stats.js';
 import { settingsView } from './views/settings.js';
 import { categoryCss } from './slots.js';
 import { DEV } from './dev.js';
-import { initPwa, subscribePwa, installApp, requestCheck, applyUpdate } from './pwa.js';
+import { initPwa, subscribePwa, installApp, requestCheck, applyUpdate, isDesktop } from './pwa.js';
+import { popupHelpHtml, defaultHelpTab } from './views/modal.js';
+import * as auth from './sync/auth.js';
 
 const app = document.getElementById('app');
 const viewEl = document.getElementById('view');
 const fileInput = document.getElementById('file');
+const modalEl = document.getElementById('modal');
 let lpFired = false;
 
 // The Today tab shows the real today unless the user stepped back; clamped to start date..today.
@@ -112,6 +115,19 @@ function download(name, text) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+function renderModal() {
+  if (!S.modal) { modalEl.hidden = true; modalEl.innerHTML = ''; return; }
+  modalEl.innerHTML = popupHelpHtml(S.modal.tab);
+  modalEl.hidden = false;
+}
+function openPopupHelp() {
+  S.modal = { tab: defaultHelpTab() };
+  renderModal();
+  const c = modalEl.querySelector('.x');
+  if (c) c.focus();
+}
+const closeModal = () => { S.modal = null; renderModal(); };
+
 const SYNC_WARNING = 'Google Drive backup\n\n' +
   '• Use backup on one device only. If you edit on several devices, the newest edit for each day wins and the others are lost.\n' +
   '• It syncs when you open the app, at most once every 24 hours, and from Settings → Sync now.\n' +
@@ -163,23 +179,32 @@ const A = {
     }
   },
   async 'sync-connect'() {
+    if (sync.getState().status === 'syncing') return;
     if (!confirm(SYNC_WARNING)) return;
     const r = await sync.connect();
-    if (r && !r.ok && !r.skipped) alert(r.message || 'Could not connect to Google Drive.');
+    if (r && r.code === 'POPUP_BLOCKED') openPopupHelp();
+    else if (r && !r.ok && !r.skipped) alert(r.message || 'Could not connect to Google Drive.');
   },
   async 'pwa-install'() { await installApp(); },
   'pwa-check'() { requestCheck(true); },
   'pwa-apply'() { applyUpdate(); },
-  async 'sync-now'() { await sync.syncNow({ interactive: true }); },
+  'popup-help'() { openPopupHelp(); },
+  'modal-close'() { closeModal(); },
+  'modal-tab'(el) { S.modal = { tab: el.dataset.tab }; renderModal(); },
+  async 'sync-now'() {
+    const r = await sync.syncNow({ interactive: true });
+    if (r && r.code === 'POPUP_BLOCKED') openPopupHelp();
+  },
   async 'sync-disconnect'() { if (confirm('Stop syncing with Google Drive?')) await sync.disconnect(); }
 };
 
 app.addEventListener('click', e => {
+  if (e.target === modalEl) { closeModal(); return; }
   const el = e.target.closest('[data-a]');
   if (el && A[el.dataset.a]) Promise.resolve(A[el.dataset.a](el, e)).catch(err => { console.error(err); alert('Something went wrong: ' + err.message); });
 });
 app.addEventListener('change', async e => {
-  if (e.target.dataset.pref) { store.setPref(e.target.dataset.pref, e.target.checked); render(); return; }
+  if (e.target.dataset.pref) { store.setSyncedPref(e.target.dataset.pref, e.target.checked); return; }
   if (e.target.id === 'jumpMonth') {
     const { sm, cm } = monthBounds(), v = e.target.value;
     if (/^\d{4}-\d\d$/.test(v) && v >= sm && v <= cm) { calGoto(v); render(true); }
@@ -220,6 +245,10 @@ app.addEventListener('pointerdown', e => {
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => app.addEventListener(t, () => clearTimeout(lpTimer)));
 app.addEventListener('pointermove', e => { if (Math.abs(e.movementX) + Math.abs(e.movementY) >= 3) clearTimeout(lpTimer); });
 app.addEventListener('contextmenu', e => { if (e.target.closest('.lp')) e.preventDefault(); });
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.modal) closeModal(); });
+// After installing on a computer, explain how to allow the Google sign-in pop-up (only when Drive backup is set up).
+window.addEventListener('salah:installed', () => { if (auth.isConfigured() && isDesktop()) openPopupHelp(); });
 
 // Midnight rollover in the browser's local timezone, and the daily sync check.
 let lastDay = today();

@@ -2,6 +2,7 @@
 const now = new Date();
 export const S = {
   tab: 'today',       // today | calendar | owed | stats | settings
+  modal: null,        // open help dialog: { tab: 'mac' | 'win' } or null
   todayDay: null,     // day shown in the Today tab; null means the real today
   openDay: null,      // date open from the calendar
   calLo: null,        // calendar window: first and last month rendered (YYYY-MM)

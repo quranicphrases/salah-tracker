@@ -8,7 +8,7 @@ const PRECACHE = [
   'js/app.js', 'js/config.js', 'js/dates.js', 'js/db.js', 'js/dev.js', 'js/interactions.js', 'js/pwa.js',
   'js/rules.js', 'js/slots.js', 'js/state.js', 'js/store.js',
   'js/sync/auth.js', 'js/sync/drive.js', 'js/sync/sync.js',
-  'js/views/calendar.js', 'js/views/day.js', 'js/views/owed.js', 'js/views/settings.js', 'js/views/stats.js',
+  'js/views/calendar.js', 'js/views/day.js', 'js/views/modal.js', 'js/views/owed.js', 'js/views/settings.js', 'js/views/stats.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   'icons/apple-touch-icon.png', 'icons/favicon-32.png'
 ];
@@ -40,10 +40,13 @@ async function buildSet() {
   const entries = await Promise.all(PRECACHE.map(async url => {
     const res = await fetch(new Request(url, { cache: 'no-cache' }));
     if (!res.ok) throw new Error('Could not load ' + url + ' (' + res.status + ')');
-    return { url, res, hash: await sha(await res.clone().arrayBuffer()) };
+    const buf = await res.clone().arrayBuffer();
+    return { url, res, hash: await sha(buf), text: url === 'js/config.js' ? new TextDecoder().decode(buf) : '' };
   }));
   const id = (await sha(new TextEncoder().encode(entries.map(e => e.url + ':' + e.hash).join('|')))).slice(0, 16);
-  return { name: PREFIX + id, entries };
+  const cfg = entries.find(e => e.url === 'js/config.js');
+  const version = cfg ? ((cfg.text.match(/APP_VERSION\s*=\s*'([^']+)'/) || [])[1] || '') : '';
+  return { name: PREFIX + id, entries, version };
 }
 async function storeSet(name, entries) {
   const cache = await caches.open(name);
@@ -54,9 +57,9 @@ function ensureInitial() {
   return serial(async () => {
     const st = await loadState();
     if (st.active && await caches.has(st.active)) return;
-    const { name, entries } = await buildSet();
+    const { name, entries, version } = await buildSet();
     await storeSet(name, entries);
-    await saveState({ active: name, pending: null });
+    await saveState({ active: name, pending: null, activeVersion: version, pendingVersion: null });
     builtNow = true;
   });
 }
@@ -76,15 +79,15 @@ async function tellClients(msg) {
 function checkForUpdate() {
   return serial(async () => {
     const st = await loadState();
-    const { name, entries } = await buildSet();
+    const { name, entries, version } = await buildSet();
     if (name === st.active) {
-      if (st.pending) { await caches.delete(st.pending); await saveState({ ...st, pending: null }); }
+      if (st.pending) { await caches.delete(st.pending); await saveState({ ...st, pending: null, pendingVersion: null }); }
       return false;
     }
     if (name !== st.pending) {
       await storeSet(name, entries);
       const old = st.pending;
-      await saveState({ ...st, pending: name });
+      await saveState({ ...st, pending: name, pendingVersion: version });
       if (old) await caches.delete(old);
     }
     return true;
@@ -95,7 +98,7 @@ function applyUpdate() {
   return serial(async () => {
     const st = await loadState();
     if (!st.pending) return false;
-    await saveState({ active: st.pending, pending: null });
+    await saveState({ active: st.pending, pending: null, activeVersion: st.pendingVersion || '', pendingVersion: null });
     await cleanup();
     return true;
   });
@@ -110,7 +113,7 @@ self.addEventListener('activate', e => {
     await ensureInitial();
     await cleanup();
     if (!builtNow) {
-      try { if (await checkForUpdate()) await tellClients({ type: 'update-ready' }); } catch (err) { /* offline */ }
+      try { if (await checkForUpdate()) await tellClients({ type: 'update-ready', pendingVersion: (await loadState()).pendingVersion || '' }); } catch (err) { /* offline */ }
     }
   })());
 });
@@ -124,8 +127,9 @@ self.addEventListener('message', e => {
         await ensureInitial();
         const updated = await checkForUpdate();
         const st = await loadState();
-        reply({ type: updated ? 'update-ready' : 'up-to-date', version: (st.active || '').slice(PREFIX.length, PREFIX.length + 7) });
-        if (updated) await tellClients({ type: 'update-ready' });
+        const pendingVersion = updated ? (st.pendingVersion || '') : '';
+        reply({ type: updated ? 'update-ready' : 'up-to-date', version: (st.active || '').slice(PREFIX.length, PREFIX.length + 7), pendingVersion });
+        if (updated) await tellClients({ type: 'update-ready', pendingVersion });
       } catch (err) { reply({ type: 'check-failed' }); }
     })());
   } else if (type === 'apply') {

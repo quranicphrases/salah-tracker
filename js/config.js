@@ -8,3 +8,5 @@ export const STALE_BACKUP_DAYS = 7;
 // A URL flag overrides this and is remembered by the browser: ?dev=1 turns it on, ?dev=0 turns it off.
 export const DEV_TOOLS = 'auto';
 export const FORMAT_VERSION = 2;
+// Release number shown in Settings as "1.01_<fingerprint>". Bump on each release, only after the developer confirms (see AGENTS.md).
+export const APP_VERSION = '1.01';

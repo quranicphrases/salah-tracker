@@ -58,19 +58,19 @@ The list is final for all schools. Adding or reordering boxes would need a forma
 - Updating a box: in one IndexedDB transaction, load the day string, change the one character, save the whole string with a new `u`.
 - Validation (`slots.js` `validValue`): value 0 to 3; `2` only on farz boxes; `3` only on `zohar_4_farz` on a Friday. All writes and imports go through it.
 - Meta record: `startDate`, `startDateUpdated`, `onboarded`, `lastExport`, and `sync` state (`enabled`, `lastSync` ms, `folderId`, per-file `versions` and `hashes`, `lastError`).
-- Browser-only UI prefs (`localStorage`, key `salah-tracker.prefs`, cached in memory): last viewed calendar month, the "recently made up" list, `redSunnah` and `redNafl`.
+- Browser-only UI prefs (`localStorage`, key `salah-tracker.prefs`, cached in memory): last viewed calendar month and the "recently made up" list stay on this browser; `redSunnah` and `redNafl` (with `prefsUpdated`) are synced and included in export/import.
 - Database: IndexedDB `salah-tracker`, stores `days` (key `d`) and `meta` (key `k`, single record `main`). Changing the schema means bumping the DB version in `db.js`.
 
 ### Export and import file
 
 ```json
-{ "v": 2, "exportedAt": 1796000000, "startDate": "2026-01-01", "startDateUpdated": 1796000000,
+{ "v": 2, "exportedAt": 1796000000, "startDate": "2026-01-01", "startDateUpdated": 1796000000, "prefs": { "redSunnah": true, "redNafl": false }, "prefsUpdated": 1796000000,
   "days": { "2026-11-28": ["11110110000000000", 1796000000] } }
 ```
 
 - Export is the whole data set. Version 1 files (`days` values are plain strings, no timestamps) are still accepted; their days count as `u = 0`.
 - Import **merges** per day, newest `u` wins, then normal sync runs on its usual schedule. Import never uploads by itself.
-- Start date: the newer `startDateUpdated` wins; a start date the user never set always yields to the imported one.
+- Start date: the newer `startDateUpdated` wins; a start date the user never set always yields to the imported one. The synced checkboxes follow the same newest-wins rule via `prefsUpdated`.
 - `u` values more than a day in the future are clamped (wrong device clocks).
 
 ## 4. Rules
@@ -99,7 +99,7 @@ Bottom tabs: Today, Calendar, Owed, Stats, Settings. First run (not onboarded) s
   - Tapping a day opens it in the Today layout with a clear date, a "Past day" tag, back link and previous/next day arrows; everything is editable.
 - **Owed:** total farz owed with a tile per prayer (no witr); "Oldest first" lists the 5 oldest with Made up buttons. Made up moves the item to "Recently made up" (last 10, newest first) where Undo returns it to Owed.
 - **Stats:** Month / Year / All time with a period picker. On-time ring, current and best farz streak, insight sentence, heatmap (farz on time per day), monthly or yearly bars, streak by prayer, missed farz by prayer, miss rate by weekday, witr/sunnat/nafl percentages, Jumu'ah count, perfect days and weeks, totals.
-- **Settings:** start date, App section (install, offline use and updates, storage protection), two checkboxes "Show missed prayers as red" for strongly recommended sunnat and for optional prayers (stored as browser prefs `redSunnah`, `redNafl`, default on),  Google Drive backup (connect, sync now, disconnect), export, import (merge), data section: erase local data; developer tools (load sample data) appear only when developer tools are on.
+- **Settings:** start date, App section (version, install, offline use and updates, storage protection), two checkboxes "Show missed prayers as red" for strongly recommended sunnat and for optional prayers (stored as browser prefs `redSunnah`, `redNafl`, default on),  Google Drive backup (connect, sync now, disconnect), export, import (merge), data section: erase local data; developer tools (load sample data) appear only when developer tools are on.
 
 ## 5b. Install and offline
 
@@ -110,6 +110,9 @@ The app is an installable web app (PWA) that opens without internet.
 - **No version number to bump.** On app start (when online) and when the app returns to the foreground (at most hourly), plus Settings → Check for updates, the page sends `check` to the worker. The worker re-fetches every listed file with a conditional request (usually a 304) and hashes the result. If the hash differs from the active cache, the new set is stored as **pending** and the page shows an **Update** banner (`#update-banner`, also Settings → Update now). `apply` swaps pending to active and deletes the old cache; the page then reloads. Nothing is ever swapped while the user is working, and local data is never touched. Changing `sw.js` itself works the same way (the worker skips waiting and checks on activation).
 - **Localhost:** the worker is off on localhost (and any cache is removed) so development never serves stale files. `?sw=1` turns it on and is remembered, `?sw=0` forces it off, `?sw=auto` returns to the default.
 - **Storage protection:** the app asks the browser for persistent storage and Settings shows whether it was granted.
+- **Pop-up help dialog (`js/views/modal.js`):** the Google sign-in opens in a pop-up, and some browsers (notably an installed app window on Chrome) block it. A dialog explains how to allow "Pop-ups and redirects", with a Mac (Chrome) tab and a Windows (Chrome) tab (the tab matching the user's system opens first). Its first line reads "Follow these steps if you don't see the Google pop-up when you click Connect to Drive." It only explains; the app cannot change the permission. It opens (1) right after the app is installed on a computer, when Drive backup is set up (`appinstalled`), and (2) when the user presses Connect or Sync now and Google reports `popup_failed_to_open` (error code `POPUP_BLOCKED`). It can be closed (✕, Close, Esc, tap outside) and reopened from the **Pop-up help** button on the right of the "Install app" row once the app is installed. Silent background sign-in attempts never open it.
+- **Version label:** `APP_VERSION` in `js/config.js` (`1.01`, `1.02`, …) is the release number; Settings shows `1.01_<fingerprint>`, where the fingerprint is the first 7 characters of the cache hash. The service worker reads `APP_VERSION` out of the cached `config.js`, so the update bar can say "Version 1.02 is ready". The number is bumped by hand, only after the developer confirms it (see AGENTS.md); forgetting only makes the label stale, updates still arrive.
+- **Connect and Sync buttons:** while a sync is running they are disabled and read "Connecting…" or "Syncing…".
 - **Cache list rule:** when a file the app loads is added, renamed or removed, update `PRECACHE` in `sw.js` (and the icon script if icons change).
 - State of the cache (`active`, `pending`) lives in the Cache Storage entry `salah-meta`; cache names are `salah-app-<hash>`.
 
@@ -131,7 +134,7 @@ No backend. The page signs in with Google Identity Services (token model) and ca
 | File | Content |
 |---|---|
 | `salah-YYYY.json` | One year: `{ v, year, days: { "YYYY-MM-DD": [string17, u] } }` (about 16 KB for a full year) |
-| `settings.json` | `{ v, startDate, startDateUpdated }`, only written once the user has set a start date |
+| `settings.json` | `{ v, startDate, startDateUpdated, prefs, prefsUpdated }`: the start date and the two "show missed as red" checkboxes (`redSunnah`, `redNafl`). Each group has its own timestamp and the newer one wins. A group is only written once the user has changed it, so an untouched device never overrides another. |
 
 Yearly files: bytes are not the cost, calls are. A normal sync touches one file; restoring 30 years is one listing plus at most 30 downloads. Drive's batch endpoint cannot carry file content, so downloads are plain parallel requests.
 
@@ -208,6 +211,7 @@ Dependency rules (a DAG; never import upwards):
 | `js/app.js` | Render loop, action handlers, calendar infinite scroll, long-press wiring, rollover and auto-sync ticks, boot |
 | `js/views/day.js` | Today / day view, welcome card, backup banner |
 | `js/views/calendar.js` | Calendar tab: month window, day rows, month sections |
+| `js/views/modal.js` | Pop-up help dialog (Mac and Windows tabs) |
 | `js/views/owed.js` | Owed tab and recently-made-up list |
 | `js/views/stats.js` | Stats tab |
 | `js/views/settings.js` | Settings screen |
@@ -245,6 +249,7 @@ Dependency rules (a DAG; never import upwards):
 | Missed sunnat / optional shown red by checkbox | Some users want the pressure, some want a quiet white box |
 | Made-up dates not stored | Keeps the data small; amber box on the original day is enough |
 | Browser lock around sync | Two tabs must not sync at once |
+| Release number is bumped by hand and confirmed by the developer | A readable "1.01" for users; the content fingerprint still drives updates, so a missed bump is harmless |
 | ES modules, no libraries | Simple hosting, no supply chain |
 | Offline cache named by content hash, checked at startup | Updates without remembering to bump a version; the app never changes under the user mid-session |
 
