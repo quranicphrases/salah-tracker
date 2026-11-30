@@ -54,6 +54,14 @@ export async function ensureFolder(token, cachedId) {
   return (await findFolder(token)) || (await createFolder(token));
 }
 
+// Email of the signed-in Google account, shown in Settings. Best effort: null when Google does not return it.
+export async function accountEmail(token) {
+  try {
+    const res = await call(token, `${API}/about?fields=user(emailAddress)`);
+    return ((await res.json()).user || {}).emailAddress || null;
+  } catch (e) { return null; }
+}
+
 export async function listFiles(token, folderId) {
   const out = [];
   let page = '';

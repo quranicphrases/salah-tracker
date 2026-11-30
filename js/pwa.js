@@ -1,5 +1,6 @@
 // Install prompt, offline cache registration and the update flow. The caching itself lives in sw.js.
 const SW_FLAG = 'salah-tracker.sw';
+const INSTALLED_FLAG = 'salah-tracker.installed';
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 
 export const pwaState = {
@@ -33,6 +34,9 @@ function emit() {
   listeners.forEach(f => { try { f(); } catch (e) { console.error(e); } });
 }
 
+// A browser tab cannot tell that the app is installed (Chrome stops offering the install prompt, and the tab is not standalone),
+// so remember it once seen: set when installed or opened as the app, cleared when the browser offers install again (so after an uninstall).
+const flag = v => { try { if (v === undefined) return localStorage.getItem(INSTALLED_FLAG) === '1'; if (v) localStorage.setItem(INSTALLED_FLAG, '1'); else localStorage.removeItem(INSTALLED_FLAG); } catch (e) { /* storage unavailable */ } return false; };
 export const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 export const isDesktop = () => !isIOS() && !/android/i.test(navigator.userAgent);
 export const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -51,9 +55,9 @@ function swEnabled() {
 }
 
 // The install event can fire before initPwa runs, so listen from module load.
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; pwaState.canInstall = true; emit(); });
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; pwaState.canInstall = true; pwaState.installed = false; flag(false); emit(); });
 window.addEventListener('appinstalled', () => {
-  deferredPrompt = null; pwaState.canInstall = false; pwaState.installed = true; emit();
+  deferredPrompt = null; pwaState.canInstall = false; pwaState.installed = true; flag(true); emit();
   window.dispatchEvent(new CustomEvent('salah:installed'));
 });
 window.addEventListener('online', () => { pwaState.online = true; emit(); requestCheck(false); });
@@ -109,7 +113,8 @@ async function removeWorkerAndCaches() {
 }
 
 export async function initPwa() {
-  pwaState.installed = isStandalone();
+  if (isStandalone()) flag(true);
+  pwaState.installed = isStandalone() || flag();
   persistStorage();
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && Date.now() - lastCheck > CHECK_EVERY_MS) requestCheck(false);
