@@ -47,6 +47,7 @@ async function run(interactive) {
   await store.reload();
   const sy = store.getMeta().sync;
   const folderId = await drive.ensureFolder(token, sy.folderId);
+  const email = (await drive.accountEmail(token)) || sy.email || null;
   const remote = await drive.listFiles(token, folderId); // ordered oldest first
   const byName = new Map();
   const extras = [];
@@ -79,7 +80,7 @@ async function run(interactive) {
     versions[name] = r.version; hashes[name] = h; uploaded++;
   }
 
-  await store.saveSync({ lastSync: Date.now(), folderId, versions, hashes, lastError: null });
+  await store.saveSync({ lastSync: Date.now(), folderId, email, versions, hashes, lastError: null });
   setState('ok', uploaded || merged ? `Synced. ${uploaded} file${uploaded === 1 ? '' : 's'} uploaded, ${merged} day${merged === 1 ? '' : 's'} updated from Drive.` : 'Synced. Already up to date.');
   return { ok: true, uploaded, merged };
 }
@@ -115,6 +116,6 @@ export async function connect() {
 }
 export async function disconnect() {
   auth.revoke();
-  await store.saveSync({ enabled: false, lastError: null });
+  await store.saveSync({ enabled: false, lastError: null, email: null });
   setState('idle');
 }

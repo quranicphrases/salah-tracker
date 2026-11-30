@@ -32,7 +32,18 @@ This document explains how AI coding agents should work in this repository.
 
 ## Search visibility
 
-Public pages keep their title, description, canonical link and structured data. When adding a public page, add it to `sitemap.xml` and link it from `about.html`. Keep claims truthful (no prayer times or reminders). If the site address changes, update every place listed in `design.md` section 5c.
+Public pages keep their title, description, canonical link and structured data. When adding a public page, add it to `sitemap.xml` and link it from `about.html`. Keep claims truthful (no prayer times or reminders). [`SEO.md`](SEO.md) lists where every keyword, title and description lives and how to edit it; read it before changing search wording and keep it current when those places move. If the site address changes, update every place listed in `design.md` section 5c.
+
+## Accessibility (required for every UI change)
+
+The app must stay fully usable by blind users (screen readers: VoiceOver, TalkBack, NVDA), keyboard-only users and people with low vision. The checklist is in `design.md` section 5 ("Accessibility"); treat it as part of "done" for any new or changed screen, control, colour or text. Before finishing a UI change:
+
+- **Names:** every button, icon, input and graphic has an accessible name (`aria-label` or visible text) that says what it does and its state; icons and decorative graphics are `aria-hidden`. Never rely on colour, shape or position alone: the state must also be in text.
+- **Structure:** one `h1` per view, `h2` for sections, real `button`/`a`/`input` elements (no clickable `div`), labelled inputs, `aria-pressed`/`aria-current` for toggles and the active tab.
+- **Charts and grids:** visual-only data gets an equivalent text version for screen readers.
+- **Focus:** every re-render keeps focus on the same control or moves it to the page heading after navigation; dialogs trap focus, make the page `inert`, close on Escape and return focus. Any gesture-only action (long-press, swipe) needs a keyboard and screen-reader alternative.
+- **Visual:** visible focus ring, text contrast at least 4.5:1 in light and dark mode, touch targets at least 40px, respect reduced motion, never disable zoom. Do not add custom keyboard shortcuts (they clash with screen readers).
+- **Verify:** check the change in the browser (accessible names, focus after interaction, contrast) and update the Accessibility section of `design.md` when behaviour changes. Lighthouse Accessibility should stay at 100.
 
 ## Tests
 
@@ -66,4 +77,5 @@ Do not add or modify test cases for now unless explicitly requested.
 
 - Mobile first; layouts must work from 320px wide. Colors come from the CSS variables in `css/app.css` and must work in light and dark mode.
 - Views return HTML strings and use `data-a` attributes for actions; handlers live in `app.js`. Escape nothing that is not user text; user-entered text does not exist in this app today, so keep it that way or add escaping.
+- Follow the Accessibility section above.
 - Use plain, sentence-case copy. Avoid "please", "successfully" and exclamation marks.

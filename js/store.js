@@ -13,7 +13,7 @@ const listeners = new Set();
 function defaults() {
   return {
     startDate: today(), startDateUpdated: 0, onboarded: false, lastExport: null,
-    sync: { enabled: false, lastSync: 0, folderId: null, versions: {}, hashes: {}, lastError: null }
+    sync: { enabled: false, lastSync: 0, folderId: null, email: null, versions: {}, hashes: {}, lastError: null }
   };
 }
 const notify = () => listeners.forEach(f => { try { f(); } catch (e) { console.error(e); } });

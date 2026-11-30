@@ -21,6 +21,8 @@ export const fmtLong = d => {
   const o = parse(d);
   return DAYN[o.getDay()] + ', ' + o.getDate() + ' ' + MON[o.getMonth()].slice(0, 3) + ' ' + o.getFullYear();
 };
+// Weekday and month cut to three letters for titles ("Mon, 30 Nov 2026").
+export const fmtTitle = d => fmtLong(d).replace(/^(\w{3})\w*,/, '$1,');
 export const fmtShort = d => {
   const o = parse(d);
   return DAYN[o.getDay()].slice(0, 3) + ' ' + o.getDate() + ' ' + MON[o.getMonth()].slice(0, 3) +

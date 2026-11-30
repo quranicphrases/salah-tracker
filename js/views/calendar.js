@@ -1,5 +1,5 @@
 // Calendar tab: a continuous list of days grouped by month. A window of months is rendered; app.js extends it while scrolling.
-import { ROWS, PRAYERS, PNAME, catClass } from '../slots.js';
+import { ROWS, PRAYERS, PNAME, FARZ_IDX, catClass } from '../slots.js';
 import { today, ymd, pad, MON, DAYN, fmtLong } from '../dates.js';
 import * as store from '../store.js';
 import { disp } from '../rules.js';
@@ -52,8 +52,11 @@ function dayRow(d, n, T) {
   // Lines: Fajr + Zohar, Asr + Maghrib, Isha (full width). Right-hand prayers get a wider label.
   const cols = ROWS.map((r, pi) => '<div class="g' + (pi === 4 ? ' wide' : '') + (pi === 1 || pi === 3 ? ' r' : '') + '"><span class="gl">' + PNAME[PRAYERS[pi]] + '</span>' +
     r.map(i => '<i class="' + catClass(i) + ' ' + disp(d, i) + '"></i>').join('') + '</div>').join('');
-  return '<button class="drow' + (d === T ? ' today' : '') + (w === 5 ? ' fri' : '') + '" data-a="open-day" data-d="' + d + '" aria-label="' + fmtLong(d) + '">' +
-    '<div class="dd"><b>' + n + ' ' + MON[+d.slice(5, 7) - 1].slice(0, 3) + '</b><span>' + DAYN[w] + '</span></div><div class="dl">' + cols + '</div></button>';
+  const fz = { prayed: 0, madeup: 0, missed: 0 };
+  FARZ_IDX.forEach(i => { const s = disp(d, i); if (fz[s] !== undefined) fz[s]++; });
+  const sum = 'farz: ' + fz.prayed + ' prayed' + (fz.madeup ? ', ' + fz.madeup + ' made up' : '') + (fz.missed ? ', ' + fz.missed + ' missed' : '');
+  return '<button class="drow' + (d === T ? ' today' : '') + (w === 5 ? ' fri' : '') + '" data-a="open-day" data-d="' + d + '" aria-label="' + fmtLong(d) + ', ' + sum + '">' +
+    '<div class="dd" aria-hidden="true"><span class="wd">' + DAYN[w].slice(0, 3) + '</span><span>' + n + '</span><span>' + MON[+d.slice(5, 7) - 1].slice(0, 3) + '</span></div><div class="dl" aria-hidden="true">' + cols + '</div></button>';
 }
 
 function monthSection(m, T, start) {
@@ -63,7 +66,7 @@ function monthSection(m, T, start) {
     const d = m + '-' + pad(n);
     if (d >= start && d <= T) rows += dayRow(d, n, T);
   }
-  return '<section class="msec" data-month="' + m + '"><div class="mh">' + MON[mo] + ' ' + y + '</div>' + rows + '</section>';
+  return '<section class="msec" data-month="' + m + '"><h2 class="mh">' + MON[mo].slice(0, 3) + ' ' + y + '</h2>' + rows + '</section>';
 }
 
 export function calView() {
@@ -71,7 +74,7 @@ export function calView() {
   const T = today(), start = store.getMeta().startDate, { sm, cm } = monthBounds(), vm = currentMonth();
   let secs = '';
   for (let m = S.calLo; m <= S.calHi; m = addMonths(m, 1)) secs += monthSection(m, T, start);
-  return '<div class="calhead"><button data-a="cal-prev" aria-label="Previous month" ' + (vm <= sm ? 'disabled' : '') + '>‹</button>' +
+  return '<h1 class="sr">Calendar</h1><div class="calhead"><button data-a="cal-prev" aria-label="Previous month" ' + (vm <= sm ? 'disabled' : '') + '>‹</button>' +
     '<input type="month" id="jumpMonth" value="' + vm + '" min="' + sm + '" max="' + cm + '" aria-label="Jump to month">' +
     '<button data-a="cal-next" aria-label="Next month" ' + (vm >= cm ? 'disabled' : '') + '>›</button>' +
     '<button class="pill" data-a="cal-today" ' + (vm === cm ? 'hidden' : '') + '>Today</button></div>' + secs;

@@ -2,7 +2,7 @@
 import * as store from './store.js';
 import * as sync from './sync/sync.js';
 import { S } from './state.js';
-import { today, addDays } from './dates.js';
+import { today, addDays, dow } from './dates.js';
 import { tapBox, swapFace } from './interactions.js';
 import { dayView, welcomeView } from './views/day.js';
 import { calView, currentMonth, calGoto, calReset, calExtendUp, calExtendDown, calCanUp, calCanDown, addMonths, monthBounds } from './views/calendar.js';
@@ -13,6 +13,7 @@ import { categoryCss } from './slots.js';
 import { DEV } from './dev.js';
 import { initPwa, subscribePwa, installApp, requestCheck, applyUpdate, isDesktop } from './pwa.js';
 import { popupHelpHtml, defaultHelpTab } from './views/modal.js';
+import { tourHtml, fridayHtml, TOUR_STEPS, demoAction, tourEnter, resetDemo } from './views/tour.js';
 import * as auth from './sync/auth.js';
 
 const app = document.getElementById('app');
@@ -28,18 +29,42 @@ function todayTabDay() {
   return S.todayDay < start ? start : S.todayDay;
 }
 
+// Rendering replaces the view, so put keyboard and screen-reader focus back on the same control (or the page heading after a navigation).
+let wantHeading = false;
+function focusKey() {
+  const a = document.activeElement;
+  if (!a || a === document.body || !viewEl.contains(a)) return null;
+  return a.id ? '#' + a.id : a.dataset.a ? '[data-a="' + a.dataset.a + '"]' + ['d', 'i', 't', 'm', 'tab'].map(k => a.dataset[k] !== undefined ? '[data-' + k + '="' + a.dataset[k] + '"]' : '').join('') : null;
+}
+function restoreFocus(sel, heading) {
+  let el = null;
+  if (!heading && sel) { try { el = viewEl.querySelector(sel); } catch (e) { /* bad selector */ } }
+  if (el && el.disabled) el = null;
+  if (!el && (heading || sel)) el = viewEl.querySelector('h1');
+  if (!el) return;
+  if (!/^(BUTTON|INPUT|A|SELECT)$/.test(el.tagName)) el.setAttribute('tabindex', '-1');
+  el.focus({ preventScroll: true });
+}
+
 function render(resetScroll) {
-  const keep = viewEl.scrollTop;
+  const keep = viewEl.scrollTop, fk = focusKey(), heading = wantHeading;
+  wantHeading = false;
   let h;
   if (S.tab === 'settings') h = settingsView();
   else if (!store.getMeta().onboarded) h = welcomeView();
-  else if (S.tab === 'today') h = dayView(todayTabDay(), 'tab');
-  else if (S.tab === 'calendar') h = S.openDay ? dayView(S.openDay, 'cal') : calView();
+  else if (S.tab === 'today') h = dayView(todayTabDay());
+  else if (S.tab === 'calendar') h = calView();
   else if (S.tab === 'owed') h = owedView();
   else h = statsView();
   viewEl.innerHTML = h;
   viewEl.scrollTop = resetScroll ? 0 : keep;
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
+  document.querySelectorAll('#tabs button').forEach(b => {
+    const on = b.dataset.t === (S.tab === 'calendar' ? 'today' : S.tab);
+    b.classList.toggle('on', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  if (heading || fk) restoreFocus(fk, heading);
+  maybeTour();
   if (resetScroll && isCalendarList()) {
     calAdjusting = true;
     scrollCalendarTarget();
@@ -49,18 +74,13 @@ function render(resetScroll) {
 
 /* ---------- Calendar: continuous scrolling across months ---------- */
 let calAdjusting = false;
-const isCalendarList = () => S.tab === 'calendar' && !S.openDay && store.getMeta().onboarded;
+const isCalendarList = () => S.tab === 'calendar' && store.getMeta().onboarded;
 const headHeight = () => { const h = viewEl.querySelector('.calhead'); return h ? h.getBoundingClientRect().height : 0; };
 
-// Where to land when the list is (re)shown: the day just closed, else today's row in this month, else the month's start.
+// Where to land when the list is (re)shown: today's row if it is this month, else the month's start.
 function scrollCalendarTarget() {
   const m = currentMonth();
   let el = null;
-  if (S.calFocus) {
-    el = viewEl.querySelector('.drow[data-d="' + S.calFocus + '"]');
-    S.calFocus = null;
-    if (el) { el.scrollIntoView({ block: 'center' }); return; }
-  }
   if (m === today().slice(0, 7)) {
     el = viewEl.querySelector('.drow.today');
     if (el) { el.scrollIntoView({ block: 'center' }); return; }
@@ -115,18 +135,75 @@ function download(name, text) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+// The dialog makes the rest of the page inert, keeps focus inside, and returns focus to the control that opened it.
+const behindModal = () => ['view', 'tabs', 'update-banner'].map(id => document.getElementById(id)).filter(Boolean);
+let modalOpener = null;
 function renderModal() {
-  if (!S.modal) { modalEl.hidden = true; modalEl.innerHTML = ''; return; }
-  modalEl.innerHTML = popupHelpHtml(S.modal.tab);
+  if (!S.modal) {
+    modalEl.hidden = true; modalEl.innerHTML = '';
+    behindModal().forEach(e => e.removeAttribute('inert'));
+    if (modalOpener && modalOpener.isConnected && modalOpener !== document.body) modalOpener.focus(); else restoreFocus(null, true);
+    modalOpener = null;
+    return;
+  }
+  const ae = document.activeElement, inside = modalEl.contains(ae);
+  const pressed = inside ? ae.dataset.tab : null;
+  const keyOf = inside && ae.dataset.a ? '[data-a="' + ae.dataset.a + '"]' + ['k', 'id', 'i'].map(n => ae.dataset[n] !== undefined ? '[data-' + n + '="' + ae.dataset[n] + '"]' : '').join('') : null;
+  const m = S.modal, keep = m.keep;
+  m.keep = false;
+  modalEl.innerHTML = m.kind === 'tour' ? tourHtml(m.step) : m.kind === 'friday' ? fridayHtml() : popupHelpHtml(m.tab);
   modalEl.hidden = false;
+  modalEl.classList.toggle('tourm', m.kind !== 'popup');
+  behindModal().forEach(e => e.setAttribute('inert', ''));
+  const again = pressed && modalEl.querySelector('[data-tab="' + pressed + '"]');
+  const title = m.kind === 'popup' ? null : modalEl.querySelector('#modal-title');
+  if (title) title.setAttribute('tabindex', '-1');
+  const same = keep && keyOf ? modalEl.querySelector(keyOf) : null;
+  (same || title || again || modalEl.querySelector('.x')).focus();
 }
 function openPopupHelp() {
-  S.modal = { tab: defaultHelpTab() };
+  modalOpener = document.activeElement;
+  S.modal = { kind: 'popup', tab: defaultHelpTab() };
   renderModal();
-  const c = modalEl.querySelector('.x');
-  if (c) c.focus();
 }
-const closeModal = () => { S.modal = null; renderModal(); };
+function openDialog(m) { resetDemo(); tourEnter(); S.modal = m; renderModal(); }
+function announce(text) {
+  const live = document.getElementById('live');
+  if (!live) return;
+  live.textContent = '';
+  setTimeout(() => { live.textContent = text; }, 60);
+}
+function demo(el) {
+  if (!S.modal || S.modal.kind === 'popup') return;
+  if (lpFired && el.dataset.a === 'demo-chip') { lpFired = false; return; }
+  const text = demoAction(el);
+  S.modal.keep = true;
+  renderModal();
+  announce(text);
+}
+function closeModal() {
+  if (S.modal && S.modal.kind === 'tour') { store.setPref('tourDone', true); store.setPref('tourDay', today()); }
+  S.modal = null;
+  renderModal();
+}
+
+// First run: the tour once per browser. Afterwards a short Friday tip on the first two Fridays the app is opened (not on the day of the tour).
+function maybeTour() {
+  if (S.modal || !store.getMeta().onboarded) return;
+  const T = today();
+  if (!store.getPref('tourDone', false)) {
+    if (S.tab === 'settings') return;
+    modalOpener = document.activeElement;
+    openDialog({ kind: 'tour', step: 0 });
+    return;
+  }
+  const tips = store.getPref('fridayTips', []);
+  if (S.tab === 'today' && dow(T) === 5 && store.getPref('tourDay', '') !== T && tips.length < 2 && !tips.includes(T)) {
+    store.setPref('fridayTips', tips.concat(T));
+    modalOpener = document.activeElement;
+    openDialog({ kind: 'friday' });
+  }
+}
 
 const SYNC_WARNING = 'Google Drive backup\n\n' +
   '• Use backup on one device only. If you edit on several devices, the newest edit for each day wins and the others are lost.\n' +
@@ -136,15 +213,14 @@ const SYNC_WARNING = 'Google Drive backup\n\n' +
 const A = {
   'td-prev'() { const d = todayTabDay(); if (d > store.getMeta().startDate) { S.todayDay = addDays(d, -1); render(); } },
   'td-next'() { const d = todayTabDay(); if (d < today()) { S.todayDay = addDays(d, 1); render(); } },
-  tab(el) { S.tab = el.dataset.t; S.openDay = null; if (S.tab === 'today') S.todayDay = null; if (S.tab === 'calendar') calReset(); render(true); },
+  tab(el) { S.tab = el.dataset.t; if (S.tab === 'today') S.todayDay = null; render(true); },
+  'open-cal'() { S.tab = 'calendar'; calReset(); render(true); },
   async chip(el) {
     if (lpFired) { lpFired = false; return; }
     await tapBox(el.dataset.d, +el.dataset.i);
   },
-  'open-day'(el) { S.openDay = el.dataset.d; render(true); },
-  back() { S.calFocus = S.openDay; S.openDay = null; render(true); },
-  'day-prev'() { if (S.openDay > store.getMeta().startDate) { S.openDay = addDays(S.openDay, -1); render(true); } },
-  'day-next'() { if (S.openDay < today()) { S.openDay = addDays(S.openDay, 1); render(true); } },
+  async 'swap-face'(el) { await swapFace(el.dataset.d); },
+  'open-day'(el) { S.todayDay = el.dataset.d; S.tab = 'today'; render(true); },
   'cal-prev'() { calGoto(addMonths(currentMonth(), -1)); render(true); },
   'cal-next'() { calGoto(addMonths(currentMonth(), 1)); render(true); },
   'cal-today'() { calGoto(monthBounds().cm); render(true); },
@@ -190,7 +266,11 @@ const A = {
   'pwa-apply'() { applyUpdate(); },
   'popup-help'() { openPopupHelp(); },
   'modal-close'() { closeModal(); },
-  'modal-tab'(el) { S.modal = { tab: el.dataset.tab }; renderModal(); },
+  'modal-tab'(el) { S.modal = { kind: 'popup', tab: el.dataset.tab }; renderModal(); },
+  'tour-next'() { if (!S.modal || S.modal.kind !== 'tour') return; if (S.modal.step >= TOUR_STEPS - 1) closeModal(); else { S.modal.step++; tourEnter(); renderModal(); } },
+  'tour-back'() { if (S.modal && S.modal.kind === 'tour' && S.modal.step > 0) { S.modal.step--; tourEnter(); renderModal(); } },
+  'tour-open'() { modalOpener = document.activeElement; openDialog({ kind: 'tour', step: 0 }); },
+  'demo-chip': demo, 'demo-swap': demo, 'demo-cal': demo, 'demo-time': demo, 'demo-install': demo, 'demo-popup': demo, 'demo-made': demo, 'demo-undo': demo,
   async 'sync-now'() {
     const r = await sync.syncNow({ interactive: true });
     if (r && r.code === 'POPUP_BLOCKED') openPopupHelp();
@@ -201,6 +281,7 @@ const A = {
 app.addEventListener('click', e => {
   if (e.target === modalEl) { closeModal(); return; }
   const el = e.target.closest('[data-a]');
+  if (el && ['tab', 'open-day', 'open-cal'].includes(el.dataset.a)) wantHeading = true;
   if (el && A[el.dataset.a]) Promise.resolve(A[el.dataset.a](el, e)).catch(err => { console.error(err); alert('Something went wrong: ' + err.message); });
 });
 app.addEventListener('change', async e => {
@@ -212,7 +293,7 @@ app.addEventListener('change', async e => {
   }
   if (e.target.id === 'startDate') {
     const v = e.target.value;
-    if (/^\d{4}-\d\d-\d\d$/.test(v) && v <= today()) { S.openDay = null; await store.setStartDate(v); }
+    if (/^\d{4}-\d\d-\d\d$/.test(v) && v <= today()) await store.setStartDate(v);
   }
 });
 fileInput.addEventListener('change', () => {
@@ -236,17 +317,35 @@ fileInput.addEventListener('change', () => {
 // Long-press on the Friday Zohar box switches Jumu'ah and 4 farz.
 let lpTimer = null;
 app.addEventListener('pointerdown', e => {
-  const el = e.target.closest('.chip.lp');
+  const el = e.target.closest('.chip.lp, .chip.dlp');
   lpFired = false;
   if (!el) return;
   clearTimeout(lpTimer);
-  lpTimer = setTimeout(() => { lpFired = true; swapFace(el.dataset.d); }, 450);
+  lpTimer = setTimeout(() => { lpFired = true; if (el.classList.contains('dlp')) demo({ dataset: { a: 'demo-swap' } }); else swapFace(el.dataset.d); }, 450);
 });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => app.addEventListener(t, () => clearTimeout(lpTimer)));
 app.addEventListener('pointermove', e => { if (Math.abs(e.movementX) + Math.abs(e.movementY) >= 3) clearTimeout(lpTimer); });
-app.addEventListener('contextmenu', e => { if (e.target.closest('.lp')) e.preventDefault(); });
+app.addEventListener('contextmenu', e => { if (e.target.closest('.lp, .dlp')) e.preventDefault(); });
 
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.modal) closeModal(); });
+// Swipe left or right inside the tour to change step.
+let swipeX = null;
+modalEl.addEventListener('touchstart', e => { swipeX = e.target.closest('.dlp') ? null : e.touches[0].clientX; }, { passive: true });
+modalEl.addEventListener('touchend', e => {
+  if (swipeX === null || !S.modal || S.modal.kind !== 'tour') return;
+  const dx = e.changedTouches[0].clientX - swipeX; swipeX = null;
+  if (dx < -70) A['tour-next'](); else if (dx > 70) A['tour-back']();
+}, { passive: true });
+
+document.addEventListener('keydown', e => {
+  if (!S.modal) return;
+  if (e.key === 'Escape') { closeModal(); return; }
+  if (e.key !== 'Tab') return;
+  const f = [...modalEl.querySelectorAll('button, [href], input, select')].filter(x => !x.disabled);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
 // After installing on a computer, explain how to allow the Google sign-in pop-up (only when Drive backup is set up).
 window.addEventListener('salah:installed', () => { if (auth.isConfigured() && isDesktop()) openPopupHelp(); });
 
