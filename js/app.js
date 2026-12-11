@@ -2,9 +2,10 @@
 import * as store from './store.js';
 import * as sync from './sync/sync.js';
 import { S } from './state.js';
-import { today, addDays, dow } from './dates.js';
+import { today, dow } from './dates.js';
+import { cutsPassed } from './rules.js';
 import { tapBox, swapFace } from './interactions.js';
-import { dayView, welcomeView } from './views/day.js';
+import { dayView, welcomeView, feedReset, feedJump, feedCanUp, feedCanDown, feedExtendUp, feedExtendDown } from './views/day.js';
 import { calView, currentMonth, calGoto, calReset, calExtendUp, calExtendDown, calCanUp, calCanDown, addMonths, monthBounds } from './views/calendar.js';
 import { owedView, pushRecent, dropRecent } from './views/owed.js';
 import { statsView, shiftStats } from './views/stats.js';
@@ -21,13 +22,6 @@ const viewEl = document.getElementById('view');
 const fileInput = document.getElementById('file');
 const modalEl = document.getElementById('modal');
 let lpFired = false;
-
-// The Today tab shows the real today unless the user stepped back; clamped to start date..today.
-function todayTabDay() {
-  const T = today(), start = store.getMeta().startDate;
-  if (!S.todayDay || S.todayDay >= T) return T;
-  return S.todayDay < start ? start : S.todayDay;
-}
 
 // Rendering replaces the view, so put keyboard and screen-reader focus back on the same control (or the page heading after a navigation).
 let wantHeading = false;
@@ -52,7 +46,7 @@ function render(resetScroll) {
   let h;
   if (S.tab === 'settings') h = settingsView();
   else if (!store.getMeta().onboarded) h = welcomeView();
-  else if (S.tab === 'today') h = dayView(todayTabDay());
+  else if (S.tab === 'today') h = dayView();
   else if (S.tab === 'calendar') h = calView();
   else if (S.tab === 'owed') h = owedView();
   else h = statsView();
@@ -65,6 +59,10 @@ function render(resetScroll) {
   });
   if (heading || fk) restoreFocus(fk, heading);
   maybeTour();
+  if (isFeed()) {
+    if (resetScroll && S.jump) { scrollFeedTo(S.jump); S.jump = null; }
+    feedSync();
+  }
   if (resetScroll && isCalendarList()) {
     calAdjusting = true;
     scrollCalendarTarget();
@@ -125,7 +123,45 @@ function calOnScroll() {
   if (room < 500 && calCanDown()) { renderKeepingPlace(calExtendDown); return; }
   updateVisibleMonth();
 }
-viewEl.addEventListener('scroll', calOnScroll, { passive: true });
+
+/* ---------- Today tab: scrolling feed of days ---------- */
+let feedAdjusting = false;
+const isFeed = () => S.tab === 'today' && store.getMeta().onboarded;
+const barHeight = () => { const b = viewEl.querySelector('.fbar'); return b ? b.getBoundingClientRect().height : 0; };
+const feedTop = () => viewEl.getBoundingClientRect().top + barHeight();
+
+function scrollFeedTo(d) {
+  const sec = viewEl.querySelector('.dsec[data-d="' + d + '"]');
+  if (sec) viewEl.scrollTop += sec.getBoundingClientRect().top - feedTop() - 4;
+}
+
+// Show the "back to today" button when away from today.
+function feedSync() {
+  const j = document.getElementById('jump-today');
+  if (j) j.hidden = !(isFeed() && (S.feedHi !== null || viewEl.scrollTop > 700));
+}
+
+// Re-render with a changed window of days while keeping the same day at the same screen position.
+function renderFeedKeeping(change) {
+  const top = feedTop();
+  const ref = [...viewEl.querySelectorAll('.dsec')].find(x => x.getBoundingClientRect().bottom > top);
+  const key = ref && ref.dataset.d, rel = ref ? ref.getBoundingClientRect().top - top : 0;
+  feedAdjusting = true;
+  change();
+  render();
+  const again = key && viewEl.querySelector('.dsec[data-d="' + key + '"]');
+  if (again) viewEl.scrollTop += again.getBoundingClientRect().top - top - rel;
+  requestAnimationFrame(() => { feedAdjusting = false; feedOnScroll(); });
+}
+
+function feedOnScroll() {
+  if (feedAdjusting || !isFeed()) return;
+  const st = viewEl.scrollTop, room = viewEl.scrollHeight - st - viewEl.clientHeight;
+  if (st < 300 && feedCanUp()) { renderFeedKeeping(feedExtendUp); return; }
+  if (room < 700 && feedCanDown()) { renderFeedKeeping(feedExtendDown); return; }
+  feedSync();
+}
+viewEl.addEventListener('scroll', () => { calOnScroll(); feedOnScroll(); }, { passive: true });
 
 function download(name, text) {
   const a = document.createElement('a');
@@ -210,17 +246,27 @@ const SYNC_WARNING = 'Google Drive backup\n\n' +
   '• It syncs when you open the app, at most once every 24 hours, and from Settings → Sync now.\n' +
   '• In browsers other than Chrome you may have to sign in to Google again every time it syncs.\n\nContinue?';
 
+function useMyLocation() {
+  if (!navigator.geolocation) { S.locMsg = 'This browser cannot share a location. Type the numbers instead.'; render(); return; }
+  S.locMsg = 'Asking your browser for your location…'; render();
+  navigator.geolocation.getCurrentPosition(
+    p => { store.setPref('loc', { lat: Math.round(p.coords.latitude * 100) / 100, lon: Math.round(p.coords.longitude * 100) / 100 }); S.locMsg = 'Saved on this device.'; render(); announce('Location saved'); },
+    e => { S.locMsg = e.code === 1 ? 'Permission was denied. Allow location for this site, or type the numbers instead.' : 'Could not get your location. Type the numbers instead.'; render(); },
+    { timeout: 15000, maximumAge: 3600000 });
+}
+
 const A = {
-  'td-prev'() { const d = todayTabDay(); if (d > store.getMeta().startDate) { S.todayDay = addDays(d, -1); render(); } },
-  'td-next'() { const d = todayTabDay(); if (d < today()) { S.todayDay = addDays(d, 1); render(); } },
-  tab(el) { S.tab = el.dataset.t; if (S.tab === 'today') S.todayDay = null; render(true); },
+  'loc-use'() { useMyLocation(); },
+  'loc-clear'() { store.setPref('loc', null); S.locMsg = ''; render(); },
+  tab(el) { S.tab = el.dataset.t; if (S.tab === 'today') { feedReset(); S.jump = null; } render(true); },
+  'jump-today'() { feedReset(); S.jump = null; S.tab = 'today'; wantHeading = false; render(true); },
   'open-cal'() { S.tab = 'calendar'; calReset(); render(true); },
   async chip(el) {
     if (lpFired) { lpFired = false; return; }
     await tapBox(el.dataset.d, +el.dataset.i);
   },
   async 'swap-face'(el) { await swapFace(el.dataset.d); },
-  'open-day'(el) { S.todayDay = el.dataset.d; S.tab = 'today'; render(true); },
+  'open-day'(el) { feedJump(el.dataset.d); S.jump = el.dataset.d; S.tab = 'today'; render(true); },
   'cal-prev'() { calGoto(addMonths(currentMonth(), -1)); render(true); },
   'cal-next'() { calGoto(addMonths(currentMonth(), 1)); render(true); },
   'cal-today'() { calGoto(monthBounds().cm); render(true); },
@@ -270,7 +316,7 @@ const A = {
   'tour-next'() { if (!S.modal || S.modal.kind !== 'tour') return; if (S.modal.step >= TOUR_STEPS - 1) closeModal(); else { S.modal.step++; tourEnter(); renderModal(); } },
   'tour-back'() { if (S.modal && S.modal.kind === 'tour' && S.modal.step > 0) { S.modal.step--; tourEnter(); renderModal(); } },
   'tour-open'() { modalOpener = document.activeElement; openDialog({ kind: 'tour', step: 0 }); },
-  'demo-chip': demo, 'demo-swap': demo, 'demo-cal': demo, 'demo-time': demo, 'demo-install': demo, 'demo-popup': demo, 'demo-made': demo, 'demo-undo': demo,
+  'demo-chip': demo, 'demo-swap': demo, 'demo-cal': demo, 'demo-loc': demo, 'demo-time': demo, 'demo-install': demo, 'demo-popup': demo, 'demo-made': demo, 'demo-undo': demo,
   async 'sync-now'() {
     const r = await sync.syncNow({ interactive: true });
     if (r && r.code === 'POPUP_BLOCKED') openPopupHelp();
@@ -291,6 +337,17 @@ app.addEventListener('change', async e => {
     if (/^\d{4}-\d\d$/.test(v) && v >= sm && v <= cm) { calGoto(v); render(true); }
     return;
   }
+  if (e.target.id === 'locLat' || e.target.id === 'locLon') {
+    const la = document.getElementById('locLat').value.trim(), lo = document.getElementById('locLon').value.trim();
+    const a = +la, b = +lo, okA = la !== '' && a >= -90 && a <= 90, okB = lo !== '' && b >= -180 && b <= 180;
+    if (la === '' && lo === '') { store.setPref('loc', null); S.locMsg = ''; }
+    else if (okA && okB) { store.setPref('loc', { lat: Math.round(a * 100) / 100, lon: Math.round(b * 100) / 100 }); S.locMsg = 'Saved on this device.'; }
+    else if ((la !== '' && !okA) || (lo !== '' && !okB)) S.locMsg = 'Latitude must be between -90 and 90, and longitude between -180 and 180.';
+    else return; // only one box filled so far: wait for the other
+    render();
+    return;
+  }
+  if (e.target.id === 'asrRule') { store.setPref('asr', e.target.value === 'standard' ? 'standard' : 'hanafi'); render(); return; }
   if (e.target.id === 'startDate') {
     const v = e.target.value;
     if (/^\d{4}-\d\d-\d\d$/.test(v) && v <= today()) await store.setStartDate(v);
@@ -350,9 +407,11 @@ document.addEventListener('keydown', e => {
 window.addEventListener('salah:installed', () => { if (auth.isConfigured() && isDesktop()) openPopupHelp(); });
 
 // Midnight rollover in the browser's local timezone, and the daily sync check.
-let lastDay = today();
+let lastDay = today(), lastCuts = cutsPassed();
 function tick() {
-  if (today() !== lastDay) { lastDay = today(); render(); }
+  const c = cutsPassed();
+  if (today() !== lastDay) { lastDay = today(); lastCuts = c; render(); }
+  else if (c !== lastCuts) { lastCuts = c; render(); } // a prayer's time just ended: its unmarked boxes turn red
   sync.maybeAutoSync();
 }
 setInterval(tick, 60000);

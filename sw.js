@@ -6,7 +6,7 @@ const PRECACHE = [
   './', 'index.html', 'about.html', 'privacy.html', 'manifest.webmanifest',
   'css/app.css',
   'js/app.js', 'js/config.js', 'js/dates.js', 'js/db.js', 'js/dev.js', 'js/interactions.js', 'js/pwa.js',
-  'js/rules.js', 'js/slots.js', 'js/state.js', 'js/store.js',
+  'js/prayertimes.js', 'js/rules.js', 'js/slots.js', 'js/state.js', 'js/store.js',
   'js/sync/auth.js', 'js/sync/drive.js', 'js/sync/sync.js',
   'js/views/calendar.js', 'js/views/day.js', 'js/views/modal.js', 'js/views/owed.js', 'js/views/settings.js', 'js/views/stats.js', 'js/views/tour.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',

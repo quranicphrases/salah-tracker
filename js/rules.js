@@ -1,6 +1,7 @@
 // Derived state: what a stored value means (missed, owed, streaks, stats). No persistence, no DOM.
 import { SLOTS, CATEGORIES, N, FARZ_IDX, PRAYERS, ZOHAR_FARZ } from './slots.js';
-import { today, addDays, range, dow } from './dates.js';
+import { today, addDays, range, dow, parse } from './dates.js';
+import { cutovers } from './prayertimes.js';
 import { getVal, getMeta, getPref } from './store.js';
 
 const startDate = () => getMeta().startDate;
@@ -11,12 +12,35 @@ export function showsMissed(cat) {
   return c.missedPref ? getPref(c.missedPref, true) : true;
 }
 
-// Display state of one box: prayed | madeup | missed (red, past) | open (today, not marked yet) | none (white)
+// Today's cutover times (minutes after midnight) from the saved location, or null when none is saved: then a day ends at midnight.
+// A prayer's time ends when the next one starts; this only changes what is shown (red), not owed counts or streaks.
+let cutKey = '', cutVal = null;
+export function todayCutovers() {
+  const loc = getPref('loc', null), T = today();
+  if (!loc || typeof loc.lat !== 'number' || typeof loc.lon !== 'number') return null;
+  const asr = getPref('asr', 'hanafi'), key = T + '|' + loc.lat + '|' + loc.lon + '|' + asr;
+  if (key !== cutKey) {
+    const tz = -new Date(parse(T).getFullYear(), parse(T).getMonth(), parse(T).getDate(), 12).getTimezoneOffset();
+    cutVal = cutovers(T, loc.lat, loc.lon, tz, { asrFactor: asr === 'standard' ? 1 : 2 });
+    cutKey = key;
+  }
+  return cutVal;
+}
+const nowMinutes = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes() + n.getSeconds() / 60; };
+// How many of today's cutovers have passed (changes when a prayer's box should turn red).
+export const cutsPassed = () => { const c = todayCutovers(); return c ? c.cuts.filter(x => x <= nowMinutes()).length : 0; };
+
+// Display state of one box: prayed | madeup | missed (red) | open (today, not marked yet) | none (white)
 export function disp(d, i) {
   const v = getVal(d, i), cat = SLOTS[i].cat;
   if (v === 1 || v === 3) return 'prayed';
   if (v === 2) return 'madeup';
-  if (d >= today()) return 'open';
+  const T = today();
+  if (d > T) return 'open';
+  if (d === T) {
+    const c = todayCutovers();
+    if (!c || nowMinutes() < c.cuts[PRAYERS.indexOf(SLOTS[i].p)]) return 'open';
+  }
   return showsMissed(cat) ? 'missed' : 'none';
 }
 

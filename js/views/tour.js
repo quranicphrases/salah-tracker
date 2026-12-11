@@ -9,11 +9,11 @@ const ICON = { prayed: '✓ ', madeup: '↻ ', missed: '✕ ', open: '' };
 
 let D;
 export function resetDemo() {
-  D = { v: {}, face: 'jumuah', tried: false, msg: '', cal: 'today', calDay: 0, after: false, inst: false,
+  D = { v: {}, face: 'jumuah', tried: false, msg: '', cal: 'today', calDay: 0, after: false, inst: false, loc: false,
     owed: [{ id: 'a', p: 'fajr', r: 2, date: 'Fri 20 Nov', done: false }, { id: 'b', p: 'asr', r: 4, date: 'Thu 19 Nov', done: false }] };
 }
 resetDemo();
-export const tourEnter = () => { D.msg = ''; D.tried = false; D.cal = 'today'; D.after = false; D.inst = false; };
+export const tourEnter = () => { D.msg = ''; D.tried = false; D.cal = 'today'; D.after = false; D.inst = false; D.loc = false; };
 
 const stateOf = (v, farz) => (v === 1 || v === 3) ? 'prayed' : v === 2 ? 'madeup' : (farz ? 'missed' : 'open');
 
@@ -68,7 +68,12 @@ function calDemo() {
     ROWS[0].map(k => '<span class="chip ' + catClass(k) + ' ' + (k === i ? f : 'open') + '" aria-hidden="true"><span class="l">' + SLOTS[k].label + '</span><span class="n">' + (k === i && f !== 'open' ? ICON[f] : '') + SLOTS[k].r + '</span></span>').join('') + '</div></div>';
 }
 
-const RECAP = [['Tap a box', 'Mark a prayer'], ['Press and hold', "Switch Jumu'ah and 4 farz"], ['Owed tab', 'Make up missed farz'], ['Calendar icon', 'Open another date'], ['Settings → App', 'Install, pop-up help']];
+const RECAP = [['Tap a box', 'Mark a prayer'], ['Press and hold', "Switch Jumu'ah and 4 farz"], ['Owed tab', 'Make up missed farz'], ['Calendar icon', 'Open another date'], ['Settings → Location', 'Red when next prayer starts'], ['Settings → App', 'Install, pop-up help']];
+function locDemo() {
+  return '<div class="field"><div>Latitude</div><span class="num demo-num">' + (D.loc ? '24.86' : '–') + '</span></div>' +
+    '<div class="field"><div>Longitude</div><span class="num demo-num">' + (D.loc ? '67.01' : '–') + '</span></div>' +
+    '<div class="field"><div>Use my location<small>Your browser asks first.</small></div><button class="btn p' + (D.tried ? '' : ' pulse') + '" data-a="demo-loc">Use</button></div>';
+}
 function settingsDemo() {
   const how = isIOS() ? 'Safari → Share → Add to Home Screen' : isDesktop() ? 'Install icon in the address bar, or Install below' : 'Browser menu → Install app, or Install below';
   return '<p class="tour-how">' + how + '</p>' + (D.inst
@@ -82,16 +87,18 @@ const STEPS = [
   { key: 'Tap a box', title: 'Mark a prayer', cap: 'Tap a box when you have prayed.',
     body: () => card('Fajr', chip(slot('fajr_2_sunnat'), val('fajr_2_sunnat'), 'fajr_2_sunnat') + chip(slot('fajr_2_farz'), val('fajr_2_farz'), 'fajr_2_farz', { pulse: true })),
     hint: 'Keep tapping the farz box to see each state.' },
-  { key: 'Shapes and colours', title: 'Read the boxes', cap: 'After midnight, unmarked farz turns red.',
-    body: () => '<div class="seg" role="group" aria-label="When">' + [['today', 'Today'], ['next', 'After midnight']].map(t => '<button data-a="demo-time" data-t="' + t[0] + '" aria-pressed="' + (D.after === (t[0] === 'next')) + '" class="' + (D.after === (t[0] === 'next') ? 'on' : '') + (t[0] === 'next' && !D.tried ? ' pulse' : '') + '">' + t[1] + '</button>').join('') + '</div>' +
+  { key: 'Shapes and colours', title: 'Read the boxes', cap: 'An unmarked farz turns red when the next prayer starts.',
+    body: () => '<div class="seg" role="group" aria-label="When">' + [['today', 'Now'], ['next', 'Next prayer starts']].map(t => '<button data-a="demo-time" data-t="' + t[0] + '" aria-pressed="' + (D.after === (t[0] === 'next')) + '" class="' + (D.after === (t[0] === 'next') ? 'on' : '') + (t[0] === 'next' && !D.tried ? ' pulse' : '') + '">' + t[1] + '</button>').join('') + '</div>' +
       card('Isha', ['isha_4_sunnat', 'isha_4_farz', 'isha_2_sunnat', 'isha_2_nafl_1', 'isha_3_witr', 'isha_2_nafl_2'].map(k => chip(slot(k), val(k), k, { missed: D.after && SLOTS[slot(k)].cat === 'farz' })).join('')),
-    hint: 'Squares: farz, witr. Circles: sunnat, nafl. Settings can turn missed sunnat and nafl red too.' },
+    hint: 'Squares: farz, witr. Circles: sunnat, nafl. Without a location, red appears at midnight.' },
   { key: 'Press and hold', title: "Switch Jumu'ah and 4 farz", cap: 'On Fridays, hold the Zohar box.',
     body: () => fridayCard(true), hint: 'Hold the glowing box for a moment.' },
   { key: 'Owed tab', title: 'Make up missed farz', cap: 'Missed farz are listed here.',
     body: () => owedDemo(), hint: 'Tap Made up. Undo brings it back.' },
-  { key: 'Calendar icon', icon: true, title: 'Open another date', cap: 'Tap the icon at the top of Today.',
+  { key: 'Calendar icon', icon: true, title: 'Open another date', cap: 'Tap the icon at the top of Home.',
     body: () => calDemo(), hint: 'Tap the icon, then tap a day.' },
+  { key: 'Settings → Location', title: 'Set your location', cap: 'Used only to time the red boxes.',
+    body: () => locDemo(), hint: 'Tap Use my location. Nothing is asked or saved here.' },
   { key: 'Settings → App', title: 'Install and pop-ups', cap: 'Both have a row in Settings → App.',
     body: () => settingsDemo(), hint: () => 'Tap Install, then Open on Pop-up help.' },
   { key: 'Recap', title: "You're ready", cap: 'Replay this tour from Settings → App.',
@@ -124,7 +131,8 @@ export function demoAction(el) {
   const a = el.dataset.a;
   D.tried = true;
   if (a === 'demo-swap') return swap();
-  if (a === 'demo-time') { D.after = el.dataset.t === 'next'; return D.msg = D.after ? 'Unmarked farz is now red. Tap it to make it up.' : 'Today, unmarked boxes stay white.'; }
+  if (a === 'demo-time') { D.after = el.dataset.t === 'next'; return D.msg = D.after ? 'The time ended, so the unmarked farz is red.' : 'Before the next prayer starts, unmarked boxes stay white.'; }
+  if (a === 'demo-loc') { D.loc = true; return D.msg = 'Saved. Boxes now turn red when the next prayer starts.'; }
   if (a === 'demo-install') { D.inst = true; return D.msg = 'Installed. The row now says so.'; }
   if (a === 'demo-popup') return D.msg = 'It lists how to allow the Google sign-in pop-up. Always available.';
   if (a === 'demo-cal') {

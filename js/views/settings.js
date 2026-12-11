@@ -1,5 +1,8 @@
 // Settings screen: start date, Google Drive backup, export/import, developer tools.
 import { today, fmtShort } from '../dates.js';
+import { S } from '../state.js';
+import { todayCutovers } from '../rules.js';
+import { clock } from '../prayertimes.js';
 import { CATEGORIES } from '../slots.js';
 import * as store from '../store.js';
 import * as auth from '../sync/auth.js';
@@ -26,6 +29,18 @@ function driveSection() {
 }
 
 const field = (title, text, action = '') => '<div class="field"><div>' + title + '<small>' + text + '</small></div>' + action + '</div>';
+
+function prayerSection() {
+  const loc = store.getPref('loc', null), asr = store.getPref('asr', 'hanafi'), c = loc ? todayCutovers() : null;
+  const st = c && c.starts;
+  const times = st ? 'Today (approximate): Fajr ' + clock(st.fajr) + ', Zohar ' + clock(st.zohar) + ', Asr ' + clock(st.asr) + ', Maghrib ' + clock(st.maghrib) + ', Isha ' + clock(st.isha) + '.' + (st.approx ? ' Extreme latitude, so these are rougher.' : '') : '';
+  return '<h2 class="sh"><span>Prayer times</span></h2>' +
+    field('Location', 'Stays on this device. Used only to work out when each prayer\'s time ends, so a box turns red when the next prayer starts. Without a location, boxes turn red at midnight.' + (S.locMsg ? '<br><b>' + S.locMsg + '</b>' : '') + (times ? '<br>' + times : '')) +
+    '<div class="field"><label for="locLat">Latitude<small>North is positive</small></label><input type="number" class="num" id="locLat" inputmode="decimal" step="0.01" min="-90" max="90" value="' + (loc ? loc.lat : '') + '" placeholder="24.86"></div>' +
+    '<div class="field"><label for="locLon">Longitude<small>East is positive</small></label><input type="number" class="num" id="locLon" inputmode="decimal" step="0.01" min="-180" max="180" value="' + (loc ? loc.lon : '') + '" placeholder="67.01"></div>' +
+    field('Use my location', 'Your browser asks first. Only the rounded numbers are kept.', '<button class="btn" data-a="loc-use">Use</button>') +
+    '<div class="field"><label for="asrRule">Asr time<small>Hanafi counts shadow as 2× height; standard as 1×</small></label><select id="asrRule"><option value="hanafi"' + (asr !== 'standard' ? ' selected' : '') + '>Hanafi</option><option value="standard"' + (asr === 'standard' ? ' selected' : '') + '>Standard</option></select></div>';
+}
 
 function appSection() {
   let rows = '<h2 class="sh"><span>App</span></h2>' + field('Version', APP_VERSION + (P.version ? '_' + P.version : ''));
@@ -61,6 +76,7 @@ export function settingsView() {
     '<h2 class="sh"><span>Show missed prayers as red</span></h2>' +
     '<div class="hint" style="margin:-2px 3px 4px">Mandatory prayers and witr are always red when missed. Unchecked categories stay white.</div>' +
     ['sunnah', 'nafl'].map(k => '<label class="field"><div>' + CATEGORIES[k].name + '</div><input type="checkbox" data-pref="' + CATEGORIES[k].missedPref + '" ' + (store.getPref(CATEGORIES[k].missedPref, true) ? 'checked' : '') + '></label>').join('') +
+    prayerSection() +
     driveSection() +
     appSection() +
     '<div class="field"><div>Export data<small>' + n + ' days stored, about ' + kb + ' KB. Last export: ' + (m.lastExport ? fmtShort(m.lastExport) : 'never') + '</small></div><button class="btn" data-a="export">Export</button></div>' +
